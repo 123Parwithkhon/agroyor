@@ -21,7 +21,7 @@ export default function Delta({ delta, labels, lang }: Props) {
 
   const up = d > 0;
   return (
-    <span className={`block text-xs font-medium ${up ? 'text-anor-700' : 'text-firuza-700'}`}>
+    <span className={`block text-xs font-medium ${up ? 'text-anor-700' : 'text-leaf-700'}`}>
       <span aria-hidden="true">{up ? '▲' : '▼'}</span> {up ? '+' : '−'}
       {formatAmount(Math.abs(d), lang)}
       <span className="sr-only"> {up ? labels.up : labels.down}</span>

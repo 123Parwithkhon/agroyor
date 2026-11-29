@@ -5,7 +5,41 @@
 type FormatLang = 'tj' | 'ru' | 'en';
 
 const NBSP = ' ';
-const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Месяцы: заголовок календаря (именительный падеж). */
+export const MONTH_NAMES: Record<FormatLang, string[]> = {
+  tj: ['Январ', 'Феврал', 'Март', 'Апрел', 'Май', 'Июн', 'Июл', 'Август', 'Сентябр', 'Октябр', 'Ноябр', 'Декабр'],
+  ru: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+
+/** Месяц в дате: «3 декабря», «3 декабри» (изофа), «3 Dec». */
+const MONTHS_IN_DATE: Record<FormatLang, string[]> = {
+  tj: ['январи', 'феврали', 'марти', 'апрели', 'майи', 'июни', 'июли', 'августи', 'сентябри', 'октябри', 'ноябри', 'декабри'],
+  ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+
+/** Короткий месяц для узких мест (графики, прогноз по дням): «3 дек», «3 Dec». */
+const MONTHS_SHORT: Record<FormatLang, string[]> = {
+  tj: ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+  ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+
+/** Дни недели с понедельника (две буквы — для сетки календаря). */
+export const WEEKDAYS_SHORT: Record<FormatLang, string[]> = {
+  tj: ['Дш', 'Сш', 'Чш', 'Пш', 'Ҷм', 'Шн', 'Яш'],
+  ru: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+  en: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+};
+
+/** Полные названия дней недели с понедельника (подписи для экранного диктора). */
+export const WEEKDAYS_FULL: Record<FormatLang, string[]> = {
+  tj: ['Душанбе', 'Сешанбе', 'Чоршанбе', 'Панҷшанбе', 'Ҷумъа', 'Шанбе', 'Якшанбе'],
+  ru: ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'],
+  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+};
 
 function groupThousands(intPart: string, separator: string): string {
   return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
@@ -30,15 +64,45 @@ export function formatAmount(value: number, lang: FormatLang = 'tj'): string {
   return formatMoney(value, lang).replace(/ (с\.|TJS)$/, '');
 }
 
-/** '2026-12-03' → tj/ru '03.12.2026', en '3 Dec 2026' */
+const parseIso = (iso: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return null;
+  const month0 = Number(m[2]) - 1;
+  return month0 >= 0 && month0 < 12 ? { y: m[1]!, month0, d: Number(m[3]) } : null;
+};
+
+/** '2026-12-03' → tj «3 декабри 2026», ru «3 декабря 2026», en «3 Dec 2026» (как в календаре — на языке сайта). */
 export function formatDate(iso: string, lang: FormatLang = 'tj'): string {
-  const [y, m, d] = iso.slice(0, 10).split('-');
-  if (!y || !m || !d) return iso;
-  if (lang === 'en') {
-    const month = MONTHS_EN[Number(m) - 1];
-    return month ? `${Number(d)}${NBSP}${month}${NBSP}${y}` : iso;
-  }
-  return `${d}.${m}.${y}`;
+  const p = parseIso(iso);
+  if (!p) return iso;
+  return `${p.d}${NBSP}${MONTHS_IN_DATE[lang][p.month0]}${NBSP}${p.y}`;
+}
+
+/** Без года и с коротким месяцем: «3 дек», «3 Dec» — для графиков и прогноза по дням. */
+export function formatDateShort(iso: string, lang: FormatLang = 'tj'): string {
+  const p = parseIso(iso);
+  if (!p) return iso;
+  return `${p.d}${NBSP}${MONTHS_SHORT[lang][p.month0]}`;
+}
+
+/** Период: «3 – 5 декабря 2026»; разные месяцы/годы — обе даты целиком. */
+export function formatDateRange(start: string, end: string, lang: FormatLang = 'tj'): string {
+  const a = parseIso(start);
+  const b = parseIso(end);
+  if (!a || !b) return `${start} – ${end}`;
+  if (start === end) return formatDate(start, lang);
+  if (a.y === b.y && a.month0 === b.month0) return `${a.d} – ${formatDate(end, lang)}`;
+  return `${formatDate(start, lang)} – ${formatDate(end, lang)}`;
+}
+
+/** Заголовок месяца в календаре: «Декабрь 2026», «Декабр 2026», «December 2026». */
+export function monthTitle(year: number, month0: number, lang: FormatLang = 'tj'): string {
+  return `${MONTH_NAMES[lang][month0]} ${year}`;
+}
+
+/** День недели (0 — понедельник) для даты 'YYYY-MM-DD'. */
+export function weekdayIndex(iso: string): number {
+  return (new Date(`${iso.slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7;
 }
 
 /** Сегодняшняя дата в Душанбе (UTC+5, без перехода на летнее время) в формате YYYY-MM-DD. */

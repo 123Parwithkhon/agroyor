@@ -30,6 +30,7 @@ export async function requireUser(next = '/me'): Promise<CurrentUser> {
 
 export async function requireRole(role: Role, next: string): Promise<CurrentUser> {
   const user = await requireUser(next);
-  if (!user.roles.includes(role)) notFound();
+  // Админ может всё, что может репортёр (например, ввести цены за рынок)
+  if (!user.roles.includes(role) && !user.roles.includes('admin')) notFound();
   return user;
 }

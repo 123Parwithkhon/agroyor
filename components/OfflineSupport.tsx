@@ -54,7 +54,7 @@ export function OfflineSupport({ text }: { text: string }) {
 
   if (online && !fromCache) return null;
   return (
-    <div role="status" className="sticky top-0 z-50 bg-zar-400 px-4 py-2 text-center text-sm font-semibold text-lapis-900">
+    <div role="status" className="sticky top-0 z-50 bg-wheat-400 px-4 py-2 text-center text-sm font-semibold text-forest-900">
       {text}
     </div>
   );

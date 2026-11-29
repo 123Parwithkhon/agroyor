@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatAmount, formatDate, formatMoney, todayInDushanbe } from '../lib/format.ts';
+import { formatAmount, formatDate, formatDateRange, formatDateShort, formatMoney, monthTitle, todayInDushanbe, weekdayIndex } from '../lib/format.ts';
 
 const NBSP = ' ';
 
@@ -27,8 +27,16 @@ test('formatAmount: без валюты, разделители по языку'
 });
 
 test('formatDate', () => {
-  assert.equal(formatDate('2026-12-03'), '03.12.2026');
-  assert.equal(formatDate('2026-12-03', 'ru'), '03.12.2026');
+  assert.equal(formatDate('2026-12-03'), `3${NBSP}декабри${NBSP}2026`);
+  assert.equal(formatDate('2026-12-03', 'ru'), `3${NBSP}декабря${NBSP}2026`);
+  assert.equal(formatDate('2026-05-01', 'tj'), `1${NBSP}майи${NBSP}2026`);
+  assert.equal(formatDateShort('2026-12-03', 'ru'), `3${NBSP}дек`);
+  assert.equal(formatDateShort('2026-12-03', 'en'), `3${NBSP}Dec`);
+  assert.equal(formatDateRange('2026-12-03', '2026-12-05', 'ru'), `3 – 5${NBSP}декабря${NBSP}2026`);
+  assert.equal(formatDateRange('2026-11-30', '2026-12-02', 'en'), `30${NBSP}Nov${NBSP}2026 – 2${NBSP}Dec${NBSP}2026`);
+  assert.equal(monthTitle(2026, 11, 'tj'), 'Декабр 2026');
+  assert.equal(weekdayIndex('2026-12-03'), 3);
+  assert.equal(formatDate('не дата', 'ru'), 'не дата');
   assert.equal(formatDate('2026-12-03', 'en'), `3${NBSP}Dec${NBSP}2026`);
 });
 

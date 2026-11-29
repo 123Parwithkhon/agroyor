@@ -32,13 +32,13 @@ export function EquipmentCard({ item, lang, t }: { item: EquipmentListItem; lang
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
         <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-          <span className="rounded-full bg-lapis-50 px-2 py-0.5 text-lapis-800">{t(typeKey(item.type))}</span>
+          <span className="rounded-full bg-forest-50 px-2 py-0.5 text-forest-800">{t(typeKey(item.type))}</span>
           {item.with_operator && (
-            <span className="rounded-full bg-firuza-50 px-2 py-0.5 text-firuza-800">{t('eq.withOperator')}</span>
+            <span className="rounded-full bg-leaf-50 px-2 py-0.5 text-leaf-800">{t('eq.withOperator')}</span>
           )}
         </div>
-        <h3 className="font-bold text-lapis-900 group-hover:underline">{item.title}</h3>
-        <p className="text-lg font-bold text-firuza-800">
+        <h3 className="font-bold text-forest-900 group-hover:underline">{item.title}</h3>
+        <p className="text-lg font-bold text-leaf-800">
           {formatMoney(item.price, lang)}
           <span className="text-sm font-medium text-stone-600"> / {t(priceUnitKey(item.price_unit))}</span>
         </p>
@@ -46,6 +46,7 @@ export function EquipmentCard({ item, lang, t }: { item: EquipmentListItem; lang
           <span className="inline-flex items-center gap-1">
             <PinIcon className="size-4 shrink-0 text-anor-600" />
             {districtName(item.district, lang)}
+            {item.locality ? `, ${item.locality}` : ''}
           </span>
           <Rating value={item.owner_rating} count={item.owner_reviews} label={t('eq.rating')} />
         </div>

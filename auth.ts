@@ -25,14 +25,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(raw) {
         const parsed = loginSchema.safeParse(raw);
         if (!parsed.success) return null;
-        const { phone, password } = parsed.data;
+        const { login, password } = parsed.data;
+        const key = 'email' in login ? login.email : login.phone;
 
         // Защита от прямых запросов к /api/auth (форма считает свой лимит отдельно)
-        if (!(await hitRateLimit('login_api', phone))) return null;
+        if (!(await hitRateLimit('login_api', key))) return null;
 
-        const [u] = await db()<DbUser[]>`
+        const sql = db();
+        const [u] = await sql<DbUser[]>`
           SELECT id::text AS id, name, password_hash, roles, blocked
-          FROM users WHERE phone = ${phone}
+          FROM users WHERE ${'email' in login ? sql`email = ${login.email}` : sql`phone = ${login.phone}`}
         `;
         if (!u || u.blocked) return null;
         if (!(await verifyPassword(password, u.password_hash))) return null;

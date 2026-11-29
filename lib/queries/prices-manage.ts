@@ -4,7 +4,15 @@ import type { ProductUnit } from '@/lib/equipment';
 import type { Named } from '@/lib/prices-rules';
 
 // id — строкой: их сравнивают с параметрами адреса и полями форм
-export type Market = Named & { id: string; sort_order: number; active: boolean };
+export type Market = Named & {
+  id: string;
+  sort_order: number;
+  active: boolean;
+  /** Город или район (код из lib/districts.ts); null — не указан */
+  district: string | null;
+  /** Кишлак, джамоат или название базара */
+  locality: string;
+};
 export type Product = Named & {
   id: string;
   unit: ProductUnit;
@@ -15,7 +23,7 @@ export type Product = Named & {
 export async function listMarkets(onlyActive: boolean): Promise<Market[]> {
   const sql = db();
   return sql<Market[]>`
-    SELECT id::text AS id, name_tj, name_ru, name_en, sort_order, active FROM markets
+    SELECT id::text AS id, name_tj, name_ru, name_en, sort_order, active, district, locality FROM markets
     WHERE ${onlyActive ? sql`active` : sql`true`}
     ORDER BY sort_order, id
   `;

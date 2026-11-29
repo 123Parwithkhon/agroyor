@@ -2,9 +2,8 @@ import Link from 'next/link';
 import JoinGroupForm from '@/components/booking/JoinGroupForm';
 import { GirihStar } from '@/components/ornaments';
 import { joinGroupAction } from '@/app/equipment/[id]/actions';
-import { displayDate } from '@/lib/booking-rules';
 import { districtName } from '@/lib/districts';
-import { formatAmount, formatMoney } from '@/lib/format';
+import { formatAmount, formatMoney, formatDateRange } from '@/lib/format';
 import { groupProgress, shareCost } from '@/lib/group-rules';
 import type { Lang, T } from '@/lib/i18n';
 import type { OpenGroup } from '@/lib/queries/bookings';
@@ -27,8 +26,8 @@ const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (
 export function GroupOrders({ groups, equipmentId, pricePerHa, lang, t, userId, isOwner, msgs }: Props) {
   if (groups.length === 0) return null;
   return (
-    <section className="rounded-2xl border-2 border-firuza-600 bg-firuza-50 p-4" aria-labelledby="group-title">
-      <h2 id="group-title" className="flex items-center gap-2 text-xl font-bold text-lapis-900">
+    <section className="rounded-2xl border-2 border-leaf-600 bg-leaf-50 p-4" aria-labelledby="group-title">
+      <h2 id="group-title" className="flex items-center gap-2 text-xl font-bold text-forest-900">
         <GirihStar className="size-5 text-anor-600" />
         {t('group.title')}
       </h2>
@@ -40,7 +39,7 @@ export function GroupOrders({ groups, equipmentId, pricePerHa, lang, t, userId, 
           const canJoin = userId !== null && !isOwner && userId !== g.renter_id && g.my_area === null;
           return (
             <li key={g.id} className="rounded-xl border border-sand-200 bg-white p-4">
-              <p className="font-semibold text-lapis-900">
+              <p className="font-semibold text-forest-900">
                 {fill(t('group.collected'), { collected: formatAmount(p.collected, lang), target: formatAmount(p.target, lang) })}{' '}
                 <span className="font-normal text-stone-700">{t('group.in')} {districtName(g.district, lang)}</span>
               </p>
@@ -53,17 +52,17 @@ export function GroupOrders({ groups, equipmentId, pricePerHa, lang, t, userId, 
                 aria-label={t('group.title')}
                 className="mt-2 h-3 overflow-hidden rounded-full bg-sand-100"
               >
-                <div className={`h-full rounded-full ${p.reached ? 'bg-firuza-600' : 'bg-zar-500'}`} style={{ width: `${p.percent}%` }} />
+                <div className={`h-full rounded-full ${p.reached ? 'bg-leaf-600' : 'bg-wheat-500'}`} style={{ width: `${p.percent}%` }} />
               </div>
-              <p className={`mt-1 text-sm font-medium ${p.reached ? 'text-firuza-800' : 'text-anor-700'}`}>
+              <p className={`mt-1 text-sm font-medium ${p.reached ? 'text-leaf-800' : 'text-anor-700'}`}>
                 {p.reached ? t('group.reached') : fill(t('group.left'), { left: formatAmount(p.left, lang) })}
               </p>
               <p className="mt-1 text-sm text-stone-600">
-                {t('group.dates')}: {displayDate(g.start_date)} – {displayDate(g.end_date)} · {t('group.organizer')}: {g.organizer} ·{' '}
+                {t('group.dates')}: {formatDateRange(g.start_date, g.end_date, lang)} · {t('group.organizer')}: {g.organizer} ·{' '}
                 {t('group.members')}: {members}
               </p>
               {g.my_area !== null && (
-                <p className="mt-2 rounded-lg bg-firuza-50 p-2 text-sm font-semibold text-firuza-800">
+                <p className="mt-2 rounded-lg bg-leaf-50 p-2 text-sm font-semibold text-leaf-800">
                   {fill(t('group.joined'), {
                     area: formatAmount(g.my_area, lang),
                     cost: formatMoney(shareCost(g.my_area, pricePerHa), lang),
@@ -82,7 +81,7 @@ export function GroupOrders({ groups, equipmentId, pricePerHa, lang, t, userId, 
               {userId === null && (
                 <Link
                   href={`/login?next=${encodeURIComponent(`/equipment/${equipmentId}`)}`}
-                  className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-firuza-700 px-4 font-semibold text-white"
+                  className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-leaf-700 px-4 font-semibold text-white"
                 >
                   {t('group.loginToJoin')}
                 </Link>

@@ -16,6 +16,8 @@ import {
   refreshDoneBookings,
 } from '@/lib/queries/bookings';
 import Icon from '@/components/landing/Icon';
+import { EmailBox } from '@/components/auth/EmailBox';
+import { db } from '@/lib/db';
 
 export const generateMetadata = () => pageMetadata('page.me');
 
@@ -27,10 +29,10 @@ async function logoutAction(): Promise<void> {
 export default async function MePage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string; error?: string }>;
+  searchParams: Promise<{ notice?: string; error?: string; welcome?: string; dev?: string }>;
 }) {
   const user = await requireUser('/me');
-  const { notice, error } = await searchParams;
+  const { notice, error, welcome, dev } = await searchParams;
   const { lang, t } = await getT();
 
   await refreshDoneBookings();
@@ -42,45 +44,65 @@ export default async function MePage({
   const myRequests = await getMyRequests(user.id);
   const nearby = await getNearbyRequests(user.id);
   await markDemandSeen(user.id);
-  const msgs: Record<string, string> = error ? await authMessages() : {};
+  const msgs: Record<string, string> = await authMessages();
+  const [account] = await db()<{ email: string | null; verified: boolean }[]>`
+    SELECT email, email_verified_at IS NOT NULL AS verified FROM users WHERE id = ${user.id}`;
 
   const link = 'inline-flex min-h-11 items-center rounded-lg border bg-white px-4 font-medium';
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <OrnateHeading as="h1">{t('bk.cabinet')}</OrnateHeading>
-      <p className="-mt-3 text-lg font-semibold text-lapis-900">{user.name}</p>
+      <p className="-mt-3 text-lg font-semibold text-forest-900">{user.name}</p>
+
+      <EmailBox
+        email={account?.email ?? null}
+        verified={account?.verified ?? false}
+        welcome={welcome === '1'}
+        // Ссылка из письма в адресе страницы — только в разработке без SMTP (см. lib/mail.ts)
+        devLink={process.env.NODE_ENV !== 'production' && dev?.startsWith('http') ? dev : undefined}
+        msgs={msgs}
+        labels={{
+          pending: t('auth.verifyPending'),
+          resend: t('auth.verifyResend'),
+          sent: t('auth.verifySent'),
+          add: t('auth.addEmail'),
+          addSubmit: t('auth.addEmailSubmit'),
+          email: t('auth.email'),
+          devLink: t('auth.devLink'),
+        }}
+      />
 
       {notice === 'sent' && (
-        <p role="status" className="rounded-lg bg-firuza-50 p-3 text-sm">{t('bk.sent')}</p>
+        <p role="status" className="rounded-lg bg-leaf-50 p-3 text-sm">{t('bk.sent')}</p>
       )}
       {notice === 'overlap' && (
         <p role="alert" className="rounded-lg bg-anor-50 p-3 text-sm text-anor-700">{t('bk.noticeOverlap')}</p>
       )}
       {notice === 'request' && (
-        <p role="status" className="rounded-lg bg-firuza-50 p-3 text-sm">{t('demand.sentNotice')}</p>
+        <p role="status" className="rounded-lg bg-leaf-50 p-3 text-sm">{t('demand.sentNotice')}</p>
       )}
       {notice === 'responded' && (
-        <p role="status" className="rounded-lg bg-firuza-50 p-3 text-sm">{t('demand.respondedNotice')}</p>
+        <p role="status" className="rounded-lg bg-leaf-50 p-3 text-sm">{t('demand.respondedNotice')}</p>
       )}
       {error && (
         <p role="alert" className="rounded-lg bg-anor-50 p-3 text-sm text-anor-700">{msgs[error] ?? t('err.generic')}</p>
       )}
       {notice === 'pwchanged' && (
-        <p role="status" className="rounded-lg bg-firuza-50 p-3 text-sm">{t('me.passwordChanged')}</p>
+        <p role="status" className="rounded-lg bg-leaf-50 p-3 text-sm">{t('me.passwordChanged')}</p>
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Link href="/me/equipment" className={`${link} border-firuza-700 text-firuza-700`}>
+        <Link href="/me/equipment" className={`${link} border-leaf-700 text-leaf-700`}>
           {t('eq.my')}
         </Link>
-        {user.roles.includes('reporter') && (
-          <Link href="/reporter" className={`${link} border-firuza-700 text-firuza-700`}>
+        {(user.roles.includes('reporter') || user.roles.includes('admin')) && (
+          <Link href="/reporter" className={`${link} border-leaf-700 text-leaf-700`}>
             {t('nav.reporter')}
           </Link>
         )}
         {user.roles.includes('admin') && (
-          <Link href="/admin" className={`${link} border-firuza-700 text-firuza-700`}>
+          <Link href="/admin" className={`${link} border-leaf-700 text-leaf-700`}>
             {t('nav.admin')}
           </Link>
         )}
@@ -95,13 +117,13 @@ export default async function MePage({
       </div>
 
       <section>
-        <h2 className="text-lg font-semibold text-lapis-900">{t('bk.incoming')}</h2>
+        <h2 className="text-lg font-semibold text-forest-900">{t('bk.incoming')}</h2>
         {incoming.length === 0 ? (
           <p className="mt-3 text-sm text-stone-600">{t('bk.none')}</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {incoming.map((b) => (
-              <BookingItem key={b.id} b={b} role="owner" t={t} />
+              <BookingItem key={b.id} b={b} role="owner" lang={lang} t={t} />
             ))}
           </ul>
         )}
@@ -109,7 +131,7 @@ export default async function MePage({
 
       {nearby.length > 0 && (
         <section id="nearby">
-          <h2 className="text-lg font-semibold text-lapis-900"><Icon name="megaphone" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('demand.nearbyTitle')}</h2>
+          <h2 className="text-lg font-semibold text-forest-900"><Icon name="megaphone" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('demand.nearbyTitle')}</h2>
           <p className="text-sm text-stone-600">{t('demand.nearbyHint')}</p>
           <ul className="mt-3 grid gap-3">
             {nearby.map((r) => (
@@ -122,20 +144,20 @@ export default async function MePage({
 
       <section id="my-requests">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-lapis-900">{t('demand.myTitle')}</h2>
+          <h2 className="text-lg font-semibold text-forest-900">{t('demand.myTitle')}</h2>
           <Link href="/requests/new" className={`${link} border-anor-600 text-anor-700`}><Icon name="megaphone" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('demand.cta')}</Link>
         </div>
         <MyRequests list={myRequests} lang={lang} t={t} close={(id) => closeRequestAction.bind(null, id)} />
       </section>
 
       <section>
-        <h2 className="text-lg font-semibold text-lapis-900">{t('bk.mine')}</h2>
+        <h2 className="text-lg font-semibold text-forest-900">{t('bk.mine')}</h2>
         {mine.length === 0 ? (
           <p className="mt-3 text-sm text-stone-600">{t('bk.none')}</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {mine.map((b) => (
-              <BookingItem key={b.id} b={b} role="renter" t={t} />
+              <BookingItem key={b.id} b={b} role="renter" lang={lang} t={t} />
             ))}
           </ul>
         )}

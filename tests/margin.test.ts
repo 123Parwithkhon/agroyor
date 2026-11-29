@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareMarkets, parseAmount } from '@/lib/margin';
+import { compareMarkets, LOCAL_KM, parseAmount, tripCost } from '@/lib/margin';
 
 // Пример из ТЗ: 2 т лука в Исфаре (2,50 с.), в Худжанде 3,25 с.; прицеп 150 с. + топливо 250 с.
 const prices = [
@@ -43,4 +43,20 @@ test('parseAmount: пробелы, запятая, мусор', () => {
   assert.equal(parseAmount(''), null);
   assert.equal(parseAmount('-5'), null);
   assert.equal(parseAmount('abc'), null);
+});
+
+test('tripCost: рядом — без перевозки, дальше — аренда + расходы + солярка туда и обратно', () => {
+  assert.equal(tripCost(LOCAL_KM, 150, 100), 0);
+  // 100 км: 150 + 100 + 2 × 100 × 0,35 × 11 = 1020
+  assert.equal(tripCost(100, 150, 100), 1020);
+});
+
+test('compareMarkets: перевозка по расстоянию для каждого рынка', () => {
+  const rows = compareMarkets({
+    qty: 2000, homeMarketId: 3, rent: 0, fuel: 0,
+    prices: [{ marketId: 1, price: 3.25, transport: 1020 }, { marketId: 3, price: 2.5, transport: 0 }],
+  });
+  assert.equal(rows[0]?.marketId, 1);
+  assert.equal(rows[0]?.net, 5480);
+  assert.equal(rows[0]?.gain, 480);
 });

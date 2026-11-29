@@ -20,16 +20,55 @@ const phone = z
 
 const districtCodes = new Set<string>(DISTRICTS.map((d) => d.code));
 
+/** Почта: без пробелов по краям, в нижнем регистре (так же хранится в БД). */
+export const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'err.emailInvalid')
+  .pipe(z.email('err.emailInvalid'));
+
+/** Вход: почта (если есть «@») или телефон. */
+export const loginId = z
+  .string()
+  .trim()
+  .min(1, 'err.loginInvalid')
+  .max(254, 'err.loginInvalid')
+  .transform((v, ctx): { email: string } | { phone: string } => {
+    if (v.includes('@')) {
+      const r = email.safeParse(v);
+      if (r.success) return { email: r.data };
+      ctx.addIssue({ code: 'custom', message: 'err.emailInvalid' });
+      return z.NEVER;
+    }
+    const p = normalizePhone(v);
+    if (p) return { phone: p };
+    ctx.addIssue({ code: 'custom', message: 'err.loginInvalid' });
+    return z.NEVER;
+  });
+
 export const loginSchema = z.object({
-  phone,
+  login: loginId,
   password: z.string().min(1, 'err.passwordRequired').max(200, 'err.generic'),
 });
 
+/** Джамоат или кишлак — свободным текстом, необязательно. */
+const locality = z.string().trim().max(100, 'err.localityLong').default('');
+
 export const registerSchema = z.object({
+  email,
   phone,
   password: z.string().min(8, 'err.passwordShort').max(200, 'err.generic'),
   name: z.string().trim().min(2, 'err.nameShort').max(80, 'err.nameShort'),
   district: z.string().refine((v) => districtCodes.has(v), 'err.districtInvalid'),
+  locality,
+});
+
+export const forgotSchema = z.object({ email });
+
+export const resetSchema = z.object({
+  token: z.string().regex(/^[\w-]{20,100}$/, 'err.generic'),
+  password: z.string().min(8, 'err.passwordShort').max(200, 'err.generic'),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -85,6 +124,7 @@ export const equipmentSchema = z.object({
   title: z.string().trim().min(3, 'err.titleShort').max(100, 'err.titleShort'),
   description: z.string().trim().max(2000, 'err.generic'),
   district: z.string().refine((v) => districtCodes.has(v), 'err.districtInvalid'),
+  locality,
   // Пустая строка — ошибка, а не 0; копейки — не больше двух знаков (numeric(10,2) в БД)
   price: z
     .string()
@@ -123,7 +163,7 @@ export const reviewSchema = z.object({
 
 const catalogName = z.string().trim().min(1, 'err.generic').max(80, 'err.generic');
 
-export const marketSchema = z.object({
+const catalogItemSchema = z.object({
   nameTj: catalogName,
   nameRu: catalogName,
   // Английское название можно не заполнять: тогда показывается русское
@@ -132,7 +172,24 @@ export const marketSchema = z.object({
   isActive: z.boolean(),
 });
 
-export const productSchema = marketSchema.extend({
+/** Город или район рынка: код из справочника или пусто (не указан). */
+const marketDistrict = z
+  .string()
+  .refine((v) => v === '' || DISTRICTS.some((d) => d.code === v), 'err.generic')
+  .transform((v) => v || null);
+/** Кишлак, джамоат или название базара. */
+const marketLocality = z.string().trim().max(100, 'err.generic');
+
+export const marketSchema = catalogItemSchema.extend({ district: marketDistrict, locality: marketLocality });
+
+/** Репортёр добавляет базар своего кишлака: одно название (для всех языков) + район обязателен. */
+export const reporterMarketSchema = z.object({
+  name: catalogName,
+  district: z.string().refine((v) => DISTRICTS.some((d) => d.code === v), 'err.districtInvalid'),
+  locality: marketLocality,
+});
+
+export const productSchema = catalogItemSchema.extend({
   unit: z.enum(PRODUCT_UNITS, 'err.generic'),
 });
 

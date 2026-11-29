@@ -1,8 +1,14 @@
 // «Где выгоднее продать урожай?» — сравнение рынков с учётом затрат на перевозку.
 // Чистые функции: используются в клиентском калькуляторе и проверяются тестами.
 import { rentalCost } from '@/lib/booking-rules';
+import { DIESEL_TJS_PER_L, FUEL_L_PER_KM } from '@/lib/impact';
 
-export type MarketPrice = { marketId: number; price: number | null };
+export type MarketPrice = {
+  marketId: number;
+  price: number | null;
+  /** Своя стоимость перевозки до этого рынка (по расстоянию); нет — rent + fuel для чужого рынка */
+  transport?: number;
+};
 
 export type MarginRow = {
   marketId: number;
@@ -40,7 +46,7 @@ export function compareMarkets({ qty, homeMarketId, prices, rent, fuel }: Margin
     if (p.price === null) continue;
     const home = p.marketId === homeMarketId;
     const revenue = rentalCost(qty, p.price);
-    const transport = home ? 0 : round2(rent + fuel);
+    const transport = p.transport !== undefined ? round2(p.transport) : home ? 0 : round2(rent + fuel);
     const net = round2(revenue - transport);
     rows.push({
       marketId: p.marketId,
@@ -61,4 +67,19 @@ export function parseAmount(raw: string): number | null {
   if (!/^\d+(\.\d+)?$/.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) && n <= 10_000_000 ? n : null;
+}
+
+/** Ближе этого рынок считается «своим» — везти недалеко, перевозку не считаем. */
+export const LOCAL_KM = 15;
+/** Дороги длиннее прямой примерно на четверть. */
+export const ROAD_FACTOR = 1.25;
+
+/**
+ * Перевозка одного рейса по расстоянию (км по дороге в одну сторону): аренда прицепа за рейс,
+ * погрузка и прочие расходы, солярка туда и обратно. До LOCAL_KM — 0.
+ */
+export function tripCost(roadKm: number, rent: number, other: number): number {
+  if (roadKm <= LOCAL_KM) return 0;
+  // До целого сомони: копейки в оценке дороги только мешают читать
+  return Math.round(rent + other + 2 * roadKm * FUEL_L_PER_KM * DIESEL_TJS_PER_L);
 }

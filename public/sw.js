@@ -17,12 +17,12 @@ const PRIVATE = /^\/(me|admin|reporter|login|register|api)(\/|$)/;
 
 const OFFLINE_HTML = `<!doctype html><html lang="tg"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>AgroYor</title>
-<body style="font-family:system-ui,sans-serif;background:#fcf8f0;color:#152657;padding:24px;text-align:center">
+<body style="font-family:system-ui,sans-serif;background:#fcf8f0;color:#1b401f;padding:24px;text-align:center">
 <h1>AgroYor</h1>
 <p>Интернет нест. Вақте ки пайваст шавед, саҳифаро аз нав кушоед.</p>
 <p>Нет интернета. Откройте страницу снова, когда появится связь.</p>
 <p>No internet connection. Open the page again when you are back online.</p>
-<p><a href="/" style="color:#0b7266">AgroYor</a></p></body></html>`;
+<p><a href="/" style="color:#2e7d23">AgroYor</a></p></body></html>`;
 
 self.addEventListener('install', (event) => {
   // Главная и цены — сразу в кэш, чтобы офлайн было что показать даже после первого визита

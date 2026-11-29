@@ -2,16 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChartIcon, TractorIcon } from '@/components/icons';
+import { BookIcon, ChartIcon, TractorIcon } from '@/components/icons';
 
-type Props = { equipmentLabel: string; pricesLabel: string };
+type Props = { equipmentLabel: string; pricesLabel: string; schoolLabel: string };
 
 /** Две главные вкладки в шапке (с 640px); текущий раздел — светлая «плитка» с золотой каймой. */
-export function NavLinks({ equipmentLabel, pricesLabel }: Props) {
+export function NavLinks({ equipmentLabel, pricesLabel, schoolLabel }: Props) {
   const pathname = usePathname();
   const items = [
     { href: '/equipment', label: equipmentLabel, Icon: TractorIcon },
     { href: '/prices', label: pricesLabel, Icon: ChartIcon },
+    { href: '/school', label: schoolLabel, Icon: BookIcon },
   ];
 
   return (
@@ -25,7 +26,7 @@ export function NavLinks({ equipmentLabel, pricesLabel }: Props) {
             aria-current={current ? 'page' : undefined}
             className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border-2 font-semibold ${
               current
-                ? 'border-zar-400 bg-sand-50 text-lapis-900'
+                ? 'border-wheat-400 bg-sand-50 text-forest-900'
                 : 'border-white/15 bg-white/10 text-white hover:bg-white/20'
             }`}
           >

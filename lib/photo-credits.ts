@@ -35,10 +35,10 @@ export const PHOTO_CREDITS: Record<string, PhotoCredit> = {
     source: 'https://commons.wikimedia.org/wiki/File:SK-5_Niva.jpg',
   },
   '/demo-photos/t40.jpg': {
-    author: 'Shreesha Sharma',
-    license: 'CC BY-SA 4.0',
-    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
-    source: 'https://commons.wikimedia.org/wiki/File:Agricultural_drone_spraying_on_paddy_field.jpg',
+    author: 'Blervis',
+    license: 'CC0',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0',
+    source: 'https://commons.wikimedia.org/wiki/File:DJI_Agras_T50_demonstrating_sprayers_in_flight.jpg',
   },
   '/demo-photos/kps4.jpg': {
     author: 'Dwight Sipler',
@@ -93,6 +93,36 @@ export const PHOTO_CREDITS: Record<string, PhotoCredit> = {
     license: 'CC BY-SA 4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
     source: 'https://commons.wikimedia.org/wiki/File:Agricultural_irrigation_pump_set_with_borewell,_Vrindavan,_Uttar_Pradesh,_India.jpg',
+  },
+  '/demo-photos/cotton.jpg': {
+    author: 'Michael Rivera',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:Cotton_picker,_Brooks_County_cotton_field.JPG',
+  },
+  '/demo-photos/stx4.jpg': {
+    author: 'Kowloonese',
+    license: 'CC BY 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0',
+    source: 'https://commons.wikimedia.org/wiki/File:John_Deere_Planter_with_Case_IH_Tractor.JPG',
+  },
+  '/demo-photos/claas.jpg': {
+    author: 'Calle Eklund',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:CLAAS_Dominator_96_V%C3%A4sterby_01.jpg',
+  },
+  '/demo-photos/gazel.jpg': {
+    author: 'RG72',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:GAZelle-Business_kun_gasujo.jpg',
+  },
+  '/demo-photos/agras30.jpg': {
+    author: 'ZLEA',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+    source: 'https://commons.wikimedia.org/wiki/File:DJI_3WWDZ-30A_Agras_T30_(N340RZ,_cn_3U5BJ6P001008A)_(4-9-2024).jpg',
   },
 };
 

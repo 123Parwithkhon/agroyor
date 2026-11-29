@@ -24,14 +24,15 @@ type Props = {
 /** Цвета уровня загрузки: простой — серо-синий, низкая — бирюза, средняя — золото, высокая — гранат. */
 export const LOAD_COLORS: Record<HeatDistrict['level'], string> = {
   idle: '#94a3b8',
-  low: '#0b7266',
+  low: '#2e7d23',
   normal: '#d99a1e',
   high: '#c2410c',
 };
 
-const SUGHD_BOUNDS: [LatLng, LatLng] = [
-  [39.25, 67.45],
-  [40.8, 70.85],
+// Весь Таджикистан; если есть данные — карта подстраивается под районы с техникой или кличами
+const TAJIKISTAN_BOUNDS: [LatLng, LatLng] = [
+  [36.65, 67.35],
+  [41.05, 75.15],
 ];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
@@ -55,7 +56,9 @@ export default function LoadHeatMap({ districts, labels }: Props) {
     import('leaflet')
       .then((L) => {
         if (cancelled || !box.current) return;
-        map = L.map(box.current, { scrollWheelZoom: false }).fitBounds(SUGHD_BOUNDS, { padding: [16, 16] });
+        const active = districts.filter((d) => d.machines > 0 || d.demand > 0).map((d) => d.at);
+        const bounds = active.length > 0 ? L.latLngBounds(active) : L.latLngBounds(TAJIKISTAN_BOUNDS);
+        map = L.map(box.current, { scrollWheelZoom: false }).fitBounds(bounds, { padding: [24, 24], maxZoom: 10 });
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 18,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -64,7 +67,7 @@ export default function LoadHeatMap({ districts, labels }: Props) {
         for (const d of districts) {
           if (d.machines === 0 && d.demand === 0) continue;
           const popup = el('div', 'text-sm');
-          popup.append(el('b', 'block text-lapis-900', d.name));
+          popup.append(el('b', 'block text-forest-900', d.name));
           popup.append(el('span', 'block', `${labels.machines}: ${d.machines}`));
           if (d.details) popup.append(el('span', 'block text-stone-600', d.details));
           popup.append(el('span', 'block', `${labels.load}: ${d.percent}%`));

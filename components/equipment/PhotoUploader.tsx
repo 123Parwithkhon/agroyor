@@ -75,7 +75,7 @@ export default function PhotoUploader({ initial, labels }: Props) {
         ))}
       </ul>
       {urls.length < MAX_PHOTOS && (
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-firuza-700 px-4 font-medium text-firuza-700">
+        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-leaf-700 px-4 font-medium text-leaf-700">
           {busy ? labels.uploading : labels.add}
           <input
             type="file"

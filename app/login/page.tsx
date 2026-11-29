@@ -29,16 +29,17 @@ export default async function LoginPage({
           next={target}
           msgs={msgs}
           labels={{
-            phone: t('auth.phone'),
-            phoneHint: t('auth.phoneHint'),
+            login: t('auth.loginId'),
+            loginHint: t('auth.loginIdHint'),
             password: t('auth.password'),
             submit: t('auth.submitLogin'),
+            forgot: t('auth.forgot'),
           }}
         />
       </div>
       <p className="mt-6 text-center text-sm">
         {t('auth.noAccount')}{' '}
-        <Link href="/register" className="inline-flex min-h-11 items-center font-semibold text-firuza-700 underline">
+        <Link href="/register" className="inline-flex min-h-11 items-center font-semibold text-leaf-700 underline">
           {t('auth.register')}
         </Link>
       </p>

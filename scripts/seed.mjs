@@ -2,8 +2,10 @@
 // Флаг --demo (только для локальной PGlite) добавляет демо-пользователей, технику и цены за 30 дней.
 import {
   DEMO_BOOKINGS, DEMO_EQUIPMENT, DEMO_GROUPS, DEMO_PHOTOS, DEMO_REQUESTS, DEMO_SPECS, DEMO_TRIPS, DEMO_USERS, MARKET_FACTORS,
+  demoEmail, demoPhone,
 } from './lib/demo-data.mjs';
 import { connectForScript } from './lib/local-db.mjs';
+import { SCHOOL, shuffleQuestion } from './lib/school-data.mjs';
 import { todayInDushanbe } from '../lib/format.ts';
 import { hashPassword } from '../lib/password.ts';
 import { normalizePhone } from '../lib/phone.ts';
@@ -29,6 +31,10 @@ const PRODUCTS = [
   { tj: 'Қайса', ru: 'Курага', en: 'Dried apricots', base: 35 },
   { tj: 'Орд', ru: 'Мука', en: 'Flour', base: 6 },
   { tj: 'Гӯшти гов', ru: 'Говядина', en: 'Beef', base: 75 },
+  { tj: 'Ангур', ru: 'Виноград', en: 'Grapes', base: 12 },
+  { tj: 'Анор', ru: 'Гранат', en: 'Pomegranate', base: 15 },
+  { tj: 'Бодиринг', ru: 'Огурцы', en: 'Cucumbers', base: 6 },
+  { tj: 'Гандум', ru: 'Пшеница', en: 'Wheat', base: 4 },
 ];
 
 async function seedMarkets() {
@@ -41,12 +47,71 @@ async function seedMarkets() {
 }
 
 async function seedProducts() {
-  const [{ count }] = await sql`SELECT count(*)::int AS count FROM products`;
-  if (count > 0) return console.log('Продукты уже есть — пропускаю');
+  // Добавляет недостающие продукты (по английскому названию); существующие не трогает
+  let added = 0;
   for (const [i, p] of PRODUCTS.entries()) {
+    const [exists] = await sql`SELECT 1 FROM products WHERE name_en = ${p.en}`;
+    if (exists) continue;
     await sql`INSERT INTO products (name_tj, name_ru, name_en, unit, sort_order) VALUES (${p.tj}, ${p.ru}, ${p.en}, 'kg', ${i + 1})`;
+    added++;
   }
-  console.log(`✔ Продукты: ${PRODUCTS.length}`);
+  console.log(`✔ Продукты: ${PRODUCTS.length} (новых ${added})`);
+}
+
+// «Мактаби деҳқон»: добавляет недостающие курсы и уроки (по slug); правки админа не трогает
+async function seedSchool() {
+  let courses = 0;
+  let lessons = 0;
+  let q = 0;
+  for (const [ci, c] of SCHOOL.entries()) {
+    let [course] = await sql`SELECT id FROM courses WHERE slug = ${c.slug}`;
+    if (!course) {
+      [course] = await sql`
+        INSERT INTO courses (slug, icon, sort_order, title_tj, title_ru, title_en, summary_tj, summary_ru, summary_en)
+        VALUES (${c.slug}, ${c.icon}, ${(ci + 1) * 10}, ${c.title.tj}, ${c.title.ru}, ${c.title.en},
+                ${c.summary.tj}, ${c.summary.ru}, ${c.summary.en})
+        RETURNING id`;
+      courses++;
+    }
+    for (const [li, l] of c.lessons.entries()) {
+      const [exists] = await sql`SELECT 1 FROM lessons WHERE course_id = ${course.id} AND slug = ${l.slug}`;
+      if (exists) continue;
+      const [lesson] = await sql`
+        INSERT INTO lessons (course_id, slug, sort_order, minutes, action_href,
+                             title_tj, title_ru, title_en, body_tj, body_ru, body_en, tip_tj, tip_ru, tip_en)
+        VALUES (${course.id}, ${l.slug}, ${(li + 1) * 10}, ${l.minutes}, ${l.action},
+                ${l.title.tj}, ${l.title.ru}, ${l.title.en}, ${l.body.tj}, ${l.body.ru}, ${l.body.en},
+                ${l.tip.tj}, ${l.tip.ru}, ${l.tip.en})
+        RETURNING id`;
+      lessons++;
+      for (const [qi, raw] of l.quiz.entries()) {
+        const x = shuffleQuestion(raw, ci * 7 + li * 3 + qi);
+        await sql`
+          INSERT INTO quiz_questions (lesson_id, sort_order, question_tj, question_ru, question_en,
+                                      options_tj, options_ru, options_en, correct, explain_tj, explain_ru, explain_en)
+          VALUES (${lesson.id}, ${(qi + 1) * 10}, ${x.q.tj}, ${x.q.ru}, ${x.q.en},
+                  ${x.options.tj}, ${x.options.ru}, ${x.options.en}, ${x.correct},
+                  ${x.explain.tj}, ${x.explain.ru}, ${x.explain.en})`;
+        q++;
+      }
+    }
+  }
+  console.log(`✔ Школа: курсов ${SCHOOL.length} (новых ${courses}), новых уроков ${lessons}, вопросов ${q}`);
+}
+
+/** Демо-прогресс в школе: farmer7 прошёл почти всё (виден уровень «Мастер»), farmer8 — начал. */
+async function seedDemoSchool(userIds) {
+  const lessons = await sql`SELECT l.id FROM lessons l JOIN courses c ON c.id = l.course_id ORDER BY c.sort_order, l.sort_order`;
+  const plan = [[7, 8], [8, 3], [5, 1]];
+  for (const [n, count] of plan) {
+    for (const l of lessons.slice(0, count)) {
+      await sql`
+        INSERT INTO lesson_progress (user_id, lesson_id, quiz_score, quiz_total, completed_at)
+        VALUES (${userIds.get(n)}, ${l.id}, 3, 3, now() - make_interval(days => ${count}))
+        ON CONFLICT DO NOTHING`;
+    }
+  }
+  console.log('✔ Демо-прогресс в школе');
 }
 
 async function seedAdmin() {
@@ -61,20 +126,25 @@ async function seedAdmin() {
     console.warn('⚠ ADMIN_PASSWORD из .env.example — годится только для локальной разработки');
   }
   const hash = await hashPassword(password);
-  // Существующему пользователю только добавляем роль admin, пароль не трогаем
+  // Почта админа (необязательно): по ней можно входить и восстанавливать пароль
+  const email = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase() || null;
+  // Существующему пользователю только добавляем роль admin (и почту, если её не было), пароль не трогаем
   await sql`
-    INSERT INTO users (phone, name, password_hash, district, roles)
-    VALUES (${phone}, 'Admin', ${hash}, 'khujand', ARRAY['user', 'admin'])
+    INSERT INTO users (phone, name, password_hash, district, roles, email, email_verified_at)
+    VALUES (${phone}, 'Admin', ${hash}, 'khujand', ARRAY['user', 'admin'], ${email}, ${email ? sql`now()` : null})
     ON CONFLICT (phone) DO UPDATE
-      SET roles = (SELECT array_agg(DISTINCT r) FROM unnest(users.roles || ARRAY['admin']) AS r)`;
-  console.log(`✔ Админ: ${phone}`);
+      SET roles = (SELECT array_agg(DISTINCT r) FROM unnest(users.roles || ARRAY['admin']) AS r),
+          email = coalesce(users.email, EXCLUDED.email),
+          email_verified_at = coalesce(users.email_verified_at, EXCLUDED.email_verified_at)`;
+  console.log(`✔ Админ: ${phone}${email ? `, ${email}` : ''}`);
 }
 
-async function upsertDemoUser(phone, name, district, roles, hash) {
+async function upsertDemoUser(n, name, district, roles, hash) {
   const [row] = await sql`
-    INSERT INTO users (phone, name, password_hash, district, roles)
-    VALUES (${phone}, ${name}, ${hash}, ${district}, ${roles})
-    ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name
+    INSERT INTO users (phone, email, email_verified_at, name, password_hash, district, roles)
+    VALUES (${demoPhone(n)}, ${demoEmail(n)}, now(), ${name}, ${hash}, ${district}, ${roles})
+    ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name, district = EXCLUDED.district,
+      email = coalesce(users.email, EXCLUDED.email), email_verified_at = coalesce(users.email_verified_at, now())
     RETURNING id`;
   return row.id;
 }
@@ -94,9 +164,9 @@ function noise(a, b, c) {
 async function seedDemoUsers(hash) {
   const ids = new Map();
   for (const u of DEMO_USERS) {
-    ids.set(u.n, await upsertDemoUser(`+99290000000${u.n}`, u.name, u.district, u.roles, hash));
+    ids.set(u.n, await upsertDemoUser(u.n, u.name, u.district, u.roles, hash));
   }
-  console.log(`✔ Демо-пользователи: ${ids.size} (пароль: demo1234)`);
+  console.log(`✔ Демо-пользователи: ${ids.size} (вход: farmerN@example.com или +992 90000000N, пароль demo1234)`);
   return ids;
 }
 
@@ -111,14 +181,14 @@ async function seedDemoEquipment(userIds) {
       // Обновляем описание и цену у ранее созданных демо-объявлений
       await sql`
         UPDATE equipment SET description = ${e.description}, price = ${e.price}, price_unit = ${e.unit},
-               with_operator = ${e.op}, type = ${e.type}, district = ${e.district}
+               with_operator = ${e.op}, type = ${e.type}, district = ${e.district}, locality = ${e.locality ?? ''}
         WHERE id = ${existing.id}`;
       ids.set(e.key, existing.id);
       continue;
     }
     const [row] = await sql`
-      INSERT INTO equipment (owner_id, type, title, description, district, price, price_unit, with_operator, created_at)
-      VALUES (${ownerId}, ${e.type}, ${e.title}, ${e.description}, ${e.district}, ${e.price}, ${e.unit}, ${e.op},
+      INSERT INTO equipment (owner_id, type, title, description, district, locality, price, price_unit, with_operator, created_at)
+      VALUES (${ownerId}, ${e.type}, ${e.title}, ${e.description}, ${e.district}, ${e.locality ?? ''}, ${e.price}, ${e.unit}, ${e.op},
               now() - make_interval(hours => ${i * 7}))
       RETURNING id`;
     ids.set(e.key, row.id);
@@ -139,13 +209,18 @@ async function seedDemoEquipment(userIds) {
 }
 
 async function seedDemoBookings(userIds, equipmentIds) {
-  const demoEquipment = [...equipmentIds.values()];
-  const [{ count }] = await sql`SELECT count(*)::int AS count FROM bookings WHERE equipment_id = ANY(${demoEquipment})`;
-  if (count > 0) return console.log('Демо-брони уже есть — пропускаю');
-
+  // Брони добавляются только технике, у которой их ещё нет: повторный запуск ничего не дублирует,
+  // а новые примеры появляются и в уже заполненной базе
+  const withBookings = new Set(
+    (await sql`SELECT DISTINCT equipment_id FROM bookings WHERE equipment_id = ANY(${[...equipmentIds.values()]})`)
+      .map((r) => r.equipment_id),
+  );
   let reviews = 0;
+  let added = 0;
   for (const b of DEMO_BOOKINGS) {
     const equipmentId = equipmentIds.get(b.eq);
+    if (withBookings.has(equipmentId)) continue;
+    added++;
     const renterId = userIds.get(b.renter);
     const [{ owner_id: ownerId }] = await sql`SELECT owner_id FROM equipment WHERE id = ${equipmentId}`;
     const decided = b.status === 'pending' ? null : dayOffset(Math.min(b.from - 2, -1));
@@ -163,7 +238,7 @@ async function seedDemoBookings(userIds, equipmentIds) {
       reviews++;
     }
   }
-  console.log(`✔ Демо-брони: ${DEMO_BOOKINGS.length}, отзывы: ${reviews}`);
+  console.log(`✔ Демо-брони: новых ${added}, отзывов ${reviews}`);
 }
 
 async function seedDemoGroups(userIds, equipmentIds) {
@@ -184,7 +259,8 @@ async function seedDemoGroups(userIds, equipmentIds) {
 }
 
 async function seedDemoPrices(reporterId) {
-  const markets = await sql`SELECT id FROM markets ORDER BY id`;
+  // Демо-цены — только по трём главным рынкам Согда (остальные заполняют репортёры)
+  const markets = await sql`SELECT id FROM markets WHERE sort_order <= 3 ORDER BY sort_order, id`;
   const products = await sql`SELECT id, sort_order FROM products ORDER BY sort_order`;
   const rows = [];
   for (let day = 29; day >= 0; day--) {
@@ -209,9 +285,12 @@ async function seedDemoPrices(reporterId) {
 }
 
 async function seedDemoRequests(userIds, equipmentIds) {
-  const [{ count }] = await sql`SELECT count(*)::int AS count FROM demand_requests`;
-  if (count > 0) return console.log('Демо-кличи уже есть — пропускаю');
+  let added = 0;
   for (const r of DEMO_REQUESTS) {
+    const [exists] = await sql`
+      SELECT 1 FROM demand_requests WHERE user_id = ${userIds.get(r.user)} AND type = ${r.type} AND district = ${r.district}`;
+    if (exists) continue;
+    added++;
     const [row] = await sql`
       INSERT INTO demand_requests (user_id, type, district, need_date, area_ha, budget_per_ha, note, created_at, author_seen_at)
       VALUES (${userIds.get(r.user)}, ${r.type}, ${r.district}, ${dayOffset(r.from)}, ${r.area}, ${r.budget}, ${r.note},
@@ -223,7 +302,7 @@ async function seedDemoRequests(userIds, equipmentIds) {
       await sql`INSERT INTO demand_responses (request_id, owner_id, equipment_id) VALUES (${row.id}, ${ownerId}, ${equipmentId})`;
     }
   }
-  console.log(`✔ Демо-кличи: ${DEMO_REQUESTS.length}`);
+  console.log(`✔ Демо-кличи: новых ${added}`);
 }
 
 async function seedDemoTrips(userIds) {
@@ -248,12 +327,14 @@ async function seedDemo() {
   await seedDemoPrices(userIds.get(3));
   await seedDemoRequests(userIds, equipmentIds);
   await seedDemoTrips(userIds);
+  await seedDemoSchool(userIds);
 }
 
 try {
   if (demo && !local) throw new Error('--demo разрешён только для локальной БД (DATABASE_URL=pglite://...)');
   await seedMarkets();
   await seedProducts();
+  await seedSchool();
   await seedAdmin();
   if (demo) await seedDemo();
 } catch (err) {

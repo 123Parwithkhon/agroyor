@@ -7,6 +7,7 @@ import { requireUser } from '@/lib/auth-guards';
 import { todayInDushanbe } from '@/lib/format';
 import { confirmBooking } from '@/lib/booking-confirm';
 import { reviewSchema } from '@/lib/validation';
+import { notifyBooking } from '@/lib/booking-mail';
 
 // id брони из формы: только целое число, иначе запрос не выполняем
 function bookingId(fd: FormData): string | null {
@@ -19,6 +20,7 @@ export async function confirmBookingAction(formData: FormData): Promise<void> {
   const id = bookingId(formData);
   if (!id) return;
   const result = await confirmBooking(db(), user.id, id, todayInDushanbe());
+  if (result === 'ok') await notifyBooking(id, 'bookingConfirmed');
   revalidatePath('/me');
   revalidatePath('/equipment', 'layout');
   if (result === 'overlap') redirect('/me?notice=overlap');
@@ -28,12 +30,14 @@ export async function rejectBookingAction(formData: FormData): Promise<void> {
   const user = await requireUser('/me');
   const id = bookingId(formData);
   if (!id) return;
-  await db()`
+  const rejected = await db()`
     UPDATE bookings b SET status = 'rejected', renter_seen = false, decided_at = now()
     FROM equipment e
     WHERE b.id = ${id} AND e.id = b.equipment_id AND e.owner_id = ${user.id}
       AND b.status = 'pending'
+    RETURNING b.id
   `;
+  if (rejected.length > 0) await notifyBooking(id, 'bookingRejected');
   revalidatePath('/me');
 }
 

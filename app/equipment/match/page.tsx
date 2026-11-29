@@ -3,7 +3,9 @@ import { EquipmentArt } from '@/components/EquipmentArt';
 import { PinIcon } from '@/components/icons';
 import { OrnateHeading } from '@/components/ornaments';
 import { getCurrentUser } from '@/lib/auth-guards';
-import { DISTRICTS, districtName, type DistrictCode } from '@/lib/districts';
+import { districtName, isDistrict, placeOptions, type DistrictCode } from '@/lib/districts';
+import { RegionDistrictSelect } from '@/components/RegionDistrictSelect';
+import { placeLabels } from '@/lib/place-labels';
 import { priceUnitKey, typeKey, type EquipmentType } from '@/lib/equipment';
 import { fill } from '@/lib/fill';
 import { formatMoney } from '@/lib/format';
@@ -50,8 +52,8 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
   const crop = isCrop(sp.crop) ? sp.crop : null;
   const stage = isStage(sp.stage) ? sp.stage : null;
   const area = parseHectares(sp.area);
-  const district = DISTRICTS.some((d) => d.code === sp.district)
-    ? (sp.district as DistrictCode)
+  const district = isDistrict(sp.district)
+    ? sp.district
     : ((userDistrict as DistrictCode | null) ?? 'khujand');
   const submitted = sp.crop !== undefined || sp.stage !== undefined || sp.area !== undefined;
   const ready = crop !== null && stage !== null && area !== null;
@@ -71,14 +73,14 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
   const main = picks.find((p) => p.item && p.cost);
 
   const tile =
-    'flex min-h-14 cursor-pointer items-center gap-2 rounded-xl border-2 border-sand-200 bg-white px-3 font-semibold text-lapis-900 transition hover:border-firuza-600 has-[:checked]:border-firuza-700 has-[:checked]:bg-firuza-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-anor-600';
+    'flex min-h-14 cursor-pointer items-center gap-2 rounded-xl border-2 border-sand-200 bg-white px-3 font-semibold text-forest-900 transition hover:border-leaf-600 has-[:checked]:border-leaf-700 has-[:checked]:bg-leaf-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-anor-600';
   const legend = 'mb-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-stone-600';
-  const step = 'flex size-6 items-center justify-center rounded-full bg-lapis-900 text-xs text-zar-300';
+  const step = 'flex size-6 items-center justify-center rounded-full bg-forest-900 text-xs text-wheat-300';
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/equipment" className="text-sm font-medium text-firuza-700 hover:underline">← {t('page.equipment')}</Link>
+        <Link href="/equipment" className="text-sm font-medium text-leaf-700 hover:underline">← {t('page.equipment')}</Link>
         <OrnateHeading as="h1">{t('match.title')}</OrnateHeading>
         <p className="mt-2 max-w-2xl text-stone-700">{t('match.intro')}</p>
       </div>
@@ -90,7 +92,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
             {CROPS.map((c) => (
               <label key={c} className={tile}>
                 <input type="radio" name="crop" value={c} defaultChecked={crop === c} required className="sr-only" />
-                <Icon name={CROP_ICON[c]} className="size-7 text-firuza-700" />
+                <Icon name={CROP_ICON[c]} className="size-7 text-leaf-700" />
                 {t(cropKey(c))}
               </label>
             ))}
@@ -102,7 +104,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
             {STAGES.map((s) => (
               <label key={s} className={tile}>
                 <input type="radio" name="stage" value={s} defaultChecked={stage === s} required className="sr-only" />
-                <Icon name={STAGE_ICON[s]} className="size-7 text-firuza-700" />
+                <Icon name={STAGE_ICON[s]} className="size-7 text-leaf-700" />
                 {t(stageKey(s))}
               </label>
             ))}
@@ -130,19 +132,19 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
               />
             )}
           </label>
-          <label className="grid gap-1 text-sm font-medium">
-            {t('auth.district')}
-            <select name="district" defaultValue={district} className="min-h-12 rounded-xl border border-stone-300 bg-white px-3 text-base">
-              {DISTRICTS.map((d) => (
-                <option key={d.code} value={d.code}>{d[lang]}</option>
-              ))}
-            </select>
-          </label>
+          <RegionDistrictSelect
+            options={placeOptions(lang)}
+            labels={placeLabels(t)}
+            defaultDistrict={district}
+            required
+            idPrefix="match"
+            selectClassName="min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-base"
+          />
           {submitted && area === null && (
             <p role="alert" className="text-sm text-anor-700 sm:col-span-2">{t('match.areaError')}</p>
           )}
         </fieldset>
-        <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-zar-400 px-6 text-lg font-bold text-lapis-900 shadow hover:bg-zar-300">
+        <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-wheat-400 px-6 text-lg font-bold text-forest-900 shadow hover:bg-wheat-300">
           <Icon name="sparkles" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('match.submit')}
         </button>
       </form>
@@ -152,14 +154,14 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
           <OrnateHeading>{t('match.result')}</OrnateHeading>
 
           {main?.item && main.cost ? (
-            <p className="rounded-2xl bg-lapis-900 p-5 text-lg leading-relaxed text-white on-dark">
+            <p className="rounded-2xl bg-forest-900 p-5 text-lg leading-relaxed text-white on-dark">
               {fill(t('match.headline'), {
                 area: num(area, lang),
                 crop: t(cropKey(crop)).toLowerCase(),
                 stage: t(stageKey(stage)).toLowerCase(),
                 district: districtName(district, lang),
               })}{' '}
-              <b className="text-zar-300">{main.item.title}</b>{' '}
+              <b className="text-wheat-300">{main.item.title}</b>{' '}
               ({costText(main, lang, t)}
               {main.manualDays !== null &&
                 `, ${fill(t('match.vsManual'), {
@@ -185,7 +187,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
                       <EquipmentArt type={p.item.type} className="h-20 w-28 shrink-0 rounded-lg" />
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-lapis-900">{p.item.title}</p>
+                      <p className="font-bold text-forest-900">{p.item.title}</p>
                       <p className="text-sm text-stone-600">
                         {t(typeKey(p.item.type))} ·{' '}
                         <span className="inline-flex items-center gap-1">
@@ -195,7 +197,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
                         </span>
                       </p>
                       <p className="mt-1 text-sm">
-                        <b className="text-firuza-800">{costText(p, lang, t)}</b>
+                        <b className="text-leaf-800">{costText(p, lang, t)}</b>
                         {' · '}
                         {p.slot.work === 'transport' && crop
                           ? fill(t('match.trips'), { trips: trailerTrips(area, crop), time: durationText(p.hours, t) })
@@ -208,7 +210,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
                         <p className="mt-1 text-xs text-anor-700">{t('match.farAway')}</p>
                       )}
                     </div>
-                    <Link href={`/equipment/${p.item.id}`} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-firuza-700 px-4 font-semibold text-white hover:bg-firuza-800">
+                    <Link href={`/equipment/${p.item.id}`} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-leaf-700 px-4 font-semibold text-white hover:bg-leaf-800">
                       {t('match.book')}
                     </Link>
                   </div>
@@ -227,7 +229,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
                 )}
                 {p.alternatives.length > 0 && (
                   <details className="mt-2 text-sm">
-                    <summary className="cursor-pointer font-medium text-firuza-700">{t('match.more')} ({p.alternatives.length})</summary>
+                    <summary className="cursor-pointer font-medium text-leaf-700">{t('match.more')} ({p.alternatives.length})</summary>
                     <ul className="mt-2 grid gap-1">
                       {p.alternatives.map((a) => (
                         <li key={a.id}>
@@ -244,14 +246,14 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
           </ol>
 
           {totals.missing < picks.length && (
-            <div className="grid gap-3 rounded-2xl bg-firuza-50 p-5 ring-1 ring-firuza-100 sm:grid-cols-3">
+            <div className="grid gap-3 rounded-2xl bg-leaf-50 p-5 ring-1 ring-leaf-100 sm:grid-cols-3">
               <div>
                 <p className="text-sm text-stone-600">{t('match.total')}</p>
-                <p className="text-2xl font-extrabold text-lapis-900">{formatMoney(totals.cost, lang)}</p>
+                <p className="text-2xl font-extrabold text-forest-900">{formatMoney(totals.cost, lang)}</p>
               </div>
               <div>
                 <p className="text-sm text-stone-600">{t('match.totalMachine')}</p>
-                <p className="text-2xl font-extrabold text-firuza-800">{durationText(totals.hours, t)}</p>
+                <p className="text-2xl font-extrabold text-leaf-800">{durationText(totals.hours, t)}</p>
               </div>
               {totals.manualDays > 0 && (
                 <div>

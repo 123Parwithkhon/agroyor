@@ -15,7 +15,7 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
     .join(' ');
   const first = values[0] ?? 0;
   const last = values.at(-1) ?? 0;
-  const color = last > first ? '#b0183f' : last < first ? '#0b7266' : '#a8a29e';
+  const color = last > first ? '#b0183f' : last < first ? '#2e7d23' : '#a8a29e';
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={label} className="shrink-0">
       <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />

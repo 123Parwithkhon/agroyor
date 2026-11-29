@@ -1,0 +1,274 @@
+import 'server-only';
+// Внешние модели для «AgroYor AI»: Gemini (основная, понимает фото и голос) → Groq (резервная, быстрая).
+// У каждого вызова жёсткий таймаут; любой сбой (сеть, лимит, неверный JSON) — переход к следующему,
+// а если не ответил никто — локальный движок (lib/ai/engine.ts). Ключи — только на сервере.
+import { DISTRICTS } from '@/lib/districts';
+import { EQUIPMENT_TYPES } from '@/lib/equipment';
+import type { Lang } from '@/lib/i18n';
+import { WORKS } from '@/lib/works';
+import { parseModelJson } from '@/lib/ai/schema';
+import { AI_CROPS, type AiHints, type AiSnapshot, type LlmOutput } from '@/lib/ai/types';
+
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+const GROQ_VISION_MODEL = process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct';
+const GROQ_STT_MODEL = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
+
+/** Таймауты, мс. Фото и голос модели обрабатывают дольше текста. */
+const TIMEOUT = {
+  geminiText: Number(process.env.AI_GEMINI_TIMEOUT_MS) || 6000,
+  geminiMedia: Number(process.env.AI_GEMINI_MEDIA_TIMEOUT_MS) || 9000,
+  groq: Number(process.env.AI_GROQ_TIMEOUT_MS) || 4500,
+};
+
+export type Provider = 'gemini' | 'groq';
+
+export function providersConfigured(): Provider[] {
+  const out: Provider[] = [];
+  if (process.env.GEMINI_API_KEY) out.push('gemini');
+  if (process.env.GROQ_API_KEY) out.push('groq');
+  return out;
+}
+
+// ---------- Промпт ----------
+
+const LANG_NAME: Record<Lang, string> = {
+  tj: 'Tajik (Cyrillic script, letters ғ ӣ қ ӯ ҳ ҷ; never Russian)',
+  ru: 'Russian',
+  en: 'English',
+};
+
+function systemPrompt(lang: Lang): string {
+  const sughd = DISTRICTS.filter((d) => d.region === 'sughd').map((d) => `${d.code}=${d.ru}`).join(', ');
+  const others = DISTRICTS.filter((d) => d.region !== 'sughd').map((d) => d.code).join(', ');
+  return `You are AgroYor AI, the assistant of AgroYor — a platform in Tajikistan for renting farm machinery and tracking market prices (Sughd region focus).
+Users are farmers and machinery owners writing from phones, often briefly, with typos, in Tajik, Russian or English.
+
+Pick ONE intent:
+- "advisor": farmer describes a crop/field/task or problem and needs agronomy advice and machinery (plough 3 ha, onion leaves yellowing…);
+- "photo": a plant/leaf/soil photo is attached (or the user asks to check a photo) — identify the likely disease/pest/deficiency;
+- "listing": an owner describes a machine to rent out (model, place, price, works himself) — fill the listing fields;
+- "market": where to sell produce / market prices / weather windows / whether to rent machinery now.
+
+Answer in ${LANG_NAME[lang]}. "reply": 2–4 short practical sentences, plain text, no markdown. "bullets": up to 4 concrete steps.
+STRICT RULES:
+- Never invent machinery offers, owners, phone numbers, prices or weather numbers — the app attaches real catalogue cards, real prices and a real forecast to your answer. You may refer to them in general terms ("see the offers below").
+- For plant protection recommend product groups/active ingredients only, and say to follow the label of a registered product. If unsure, say so and give lower confidence.
+- For "listing" write description in all three languages (tj, ru, en), 1–3 sentences each, factual, from the owner's words only.
+- Use null when something is unknown. Do not guess districts or prices that were not mentioned.
+
+Return ONLY a JSON object with exactly these keys:
+{"intent": "advisor|photo|listing|market",
+ "reply": string, "bullets": string[],
+ "crop": ${AI_CROPS.map((c) => `"${c}"`).join('|')}|null,
+ "district": district code|null,
+ "areaHa": number|null,
+ "works": (${WORKS.map((w) => `"${w}"`).join('|')})[],
+ "equipmentTypes": (${EQUIPMENT_TYPES.map((t) => `"${t}"`).join('|')})[],
+ "diagnosis": [{"name": string in the answer language, "confidence": "high|medium|low"}],
+ "product": English product name (Onion, Potato, Carrot, Tomato, Apples, Dried apricots, Flour, Beef, Grapes, Pomegranate, Cucumbers, Wheat)|null,
+ "qtyKg": number|null,
+ "listing": null | {"type": equipment type|null, "title": "type + model as the owner wrote it"|null, "district": code|null, "price": number|null, "unit": "hectare|day|hour"|null, "withOperator": boolean|null, "description": {"tj": string, "ru": string, "en": string}}}
+District codes in Sughd: ${sughd}. Other codes: ${others}.`;
+}
+
+function userPrompt(text: string, hints: AiHints, snapshot: AiSnapshot): string {
+  const parts = [`User message: ${text.trim() || '(no text, see the photo)'}`];
+  parts.push(
+    `Pre-parsed by keywords (may be incomplete): ${JSON.stringify({
+      intent: hints.intent,
+      district: hints.district,
+      crop: hints.crop,
+      areaHa: hints.areaHa,
+      works: hints.works,
+      types: hints.types,
+      problems: hints.problems,
+      product: hints.product,
+      qtyKg: hints.qtyKg,
+      price: hints.price,
+      unit: hints.unit,
+      withOperator: hints.withOperator,
+      model: hints.model,
+    })}`,
+  );
+  // Немного контекста, чтобы текст модели не расходился с карточками (сами карточки строит приложение)
+  const kinds = [...new Set(snapshot.catalog.map((e) => e.type))].join(', ');
+  if (kinds) parts.push(`Machinery types available in the catalogue: ${kinds}.`);
+  if (hints.intent === 'market' && snapshot.prices.rows.length) {
+    const m = snapshot.prices.markets;
+    const lines = snapshot.prices.rows.slice(0, 12).map((r) => {
+      const cells = m.map((x) => `${x.name_en ?? x.name_ru}: ${r.cells[x.id]?.price ?? '—'}`).join(', ');
+      return `${r.product.name_en ?? r.product.name_ru} (TJS/kg) — ${cells}`;
+    });
+    parts.push(`Market prices on ${snapshot.prices.date}:\n${lines.join('\n')}`);
+  }
+  return parts.join('\n');
+}
+
+// ---------- Провайдеры ----------
+
+type Media = { mime: string; data: string };
+
+function timeoutSignal(ms: number, outer?: AbortSignal): AbortSignal {
+  const t = AbortSignal.timeout(ms);
+  return outer ? AbortSignal.any([t, outer]) : t;
+}
+
+async function geminiGenerate(parts: unknown[], opts: { system?: string; json: boolean; timeoutMs: number; signal?: AbortSignal }): Promise<string> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error('GEMINI_API_KEY не задан');
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: 1400,
+        ...(opts.json ? { responseMimeType: 'application/json' } : {}),
+        // Без «размышлений»: на стенде важнее скорость ответа
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    }),
+    signal: timeoutSignal(opts.timeoutMs, opts.signal),
+  });
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+  if (!text.trim()) throw new Error('Gemini: пустой ответ');
+  return text;
+}
+
+async function groqChat(messages: unknown[], opts: { model: string; timeoutMs: number; signal?: AbortSignal }): Promise<string> {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) throw new Error('GROQ_API_KEY не задан');
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model: opts.model,
+      messages,
+      temperature: 0.3,
+      max_tokens: 1400,
+      response_format: { type: 'json_object' },
+    }),
+    signal: timeoutSignal(opts.timeoutMs, opts.signal),
+  });
+  if (!res.ok) throw new Error(`Groq ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const text = data.choices?.[0]?.message?.content ?? '';
+  if (!text.trim()) throw new Error('Groq: пустой ответ');
+  return text;
+}
+
+export type ModelResult = { output: LlmOutput; provider: Provider } | { output: null; provider: null; errors: string[] };
+
+/** Спросить модели по очереди: Gemini → Groq. Ошибки собираются для журнала, наружу не бросаются. */
+export async function askModel(input: {
+  text: string;
+  lang: Lang;
+  hints: AiHints;
+  snapshot: AiSnapshot;
+  image: Media | null;
+  signal?: AbortSignal;
+}): Promise<ModelResult> {
+  const system = systemPrompt(input.lang);
+  const user = userPrompt(input.text, input.hints, input.snapshot);
+  const errors: string[] = [];
+
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const parts: unknown[] = [{ text: user }];
+      if (input.image) parts.push({ inlineData: { mimeType: input.image.mime, data: input.image.data } });
+      const text = await geminiGenerate(parts, {
+        system,
+        json: true,
+        timeoutMs: input.image ? TIMEOUT.geminiMedia : TIMEOUT.geminiText,
+        signal: input.signal,
+      });
+      const output = parseModelJson(text);
+      if (output) return { output, provider: 'gemini' };
+      errors.push('Gemini: ответ не по схеме');
+    } catch (e) {
+      errors.push(errorText(e));
+    }
+  }
+
+  if (process.env.GROQ_API_KEY && !input.signal?.aborted) {
+    try {
+      const content = input.image
+        ? [
+            { type: 'text', text: user },
+            { type: 'image_url', image_url: { url: `data:${input.image.mime};base64,${input.image.data}` } },
+          ]
+        : user;
+      const text = await groqChat(
+        [
+          { role: 'system', content: system },
+          { role: 'user', content },
+        ],
+        { model: input.image ? GROQ_VISION_MODEL : GROQ_MODEL, timeoutMs: TIMEOUT.groq + (input.image ? 2000 : 0), signal: input.signal },
+      );
+      const output = parseModelJson(text);
+      if (output) return { output, provider: 'groq' };
+      errors.push('Groq: ответ не по схеме');
+    } catch (e) {
+      errors.push(errorText(e));
+    }
+  }
+  return { output: null, provider: null, errors };
+}
+
+function errorText(e: unknown): string {
+  if (e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError')) return `timeout/abort: ${e.message}`;
+  return e instanceof Error ? e.message : String(e);
+}
+
+// ---------- Голос → текст ----------
+
+const STT_LANG: Record<Lang, string> = { tj: 'tg', ru: 'ru', en: 'en' };
+
+/** Расшифровка записи с микрофона: Gemini → Groq Whisper. null — не получилось. */
+export async function transcribe(audio: Media, lang: Lang, signal?: AbortSignal): Promise<{ text: string; provider: Provider } | null> {
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const text = await geminiGenerate(
+        [
+          {
+            text: `Transcribe this voice message verbatim. The speaker is a farmer in Tajikistan speaking ${LANG_NAME[lang]} (may mix Tajik and Russian). Output only the transcript text, without quotes or comments. If there is no speech, output an empty string.`,
+          },
+          { inlineData: { mimeType: audio.mime.split(';')[0], data: audio.data } },
+        ],
+        { json: false, timeoutMs: TIMEOUT.geminiMedia, signal },
+      );
+      const clean = text.trim().replace(/^["«]|["»]$/g, '');
+      if (clean) return { text: clean.slice(0, 1000), provider: 'gemini' };
+    } catch (e) {
+      console.warn('[agroyor-ai] Gemini STT:', errorText(e));
+    }
+  }
+  if (process.env.GROQ_API_KEY && !signal?.aborted) {
+    try {
+      const form = new FormData();
+      const ext = audio.mime.includes('ogg') ? 'ogg' : audio.mime.includes('mp4') ? 'mp4' : 'webm';
+      form.append('file', new Blob([Buffer.from(audio.data, 'base64')], { type: audio.mime }), `voice.${ext}`);
+      form.append('model', GROQ_STT_MODEL);
+      form.append('language', STT_LANG[lang]);
+      form.append('response_format', 'json');
+      const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+        body: form,
+        signal: timeoutSignal(TIMEOUT.groq + 3000, signal),
+      });
+      if (!res.ok) throw new Error(`Groq STT ${res.status}`);
+      const data = (await res.json()) as { text?: string };
+      const clean = (data.text ?? '').trim();
+      if (clean) return { text: clean.slice(0, 1000), provider: 'groq' };
+    } catch (e) {
+      console.warn('[agroyor-ai] Groq STT:', errorText(e));
+    }
+  }
+  return null;
+}

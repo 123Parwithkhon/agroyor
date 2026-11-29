@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import type { T } from '@/lib/i18n';
+import type { Lang, T } from '@/lib/i18n';
 import type { BookingRow } from '@/lib/queries/bookings';
-import { displayDate } from '@/lib/booking-rules';
+import { formatDateRange } from '@/lib/format';
 import { formatPhone, telLink, whatsappLink } from '@/lib/phone';
 import {
   cancelBookingAction,
@@ -21,15 +21,17 @@ const STATUS_KEY = {
 } as const;
 
 const btn = 'inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-3 text-sm font-medium';
-const btnMain = 'inline-flex min-h-11 items-center rounded-lg bg-firuza-700 px-3 text-sm font-semibold text-white';
+const btnMain = 'inline-flex min-h-11 items-center rounded-lg bg-leaf-700 px-3 text-sm font-semibold text-white';
 
 export default function BookingItem({
   b,
   role,
+  lang,
   t,
 }: {
   b: BookingRow;
   role: 'renter' | 'owner';
+  lang: Lang;
   t: TFn;
 }) {
   return (
@@ -43,7 +45,7 @@ export default function BookingItem({
         )}
       </div>
       <p className="mt-1 text-sm">
-        {displayDate(b.start_date)} – {displayDate(b.end_date)} · <strong>{t(STATUS_KEY[b.status])}</strong>
+        {formatDateRange(b.start_date, b.end_date, lang)} · <strong>{t(STATUS_KEY[b.status])}</strong>
       </p>
       <p className="text-sm text-stone-600">
         {role === 'renter' ? t('bk.owner') : t('bk.renter')}: {b.other_name}
@@ -54,7 +56,7 @@ export default function BookingItem({
         </p>
       )}
       {b.group_open && b.group_target_ha !== null && (
-        <p className="mt-1 rounded-lg bg-firuza-50 px-2 py-1 text-sm font-medium text-firuza-800">
+        <p className="mt-1 rounded-lg bg-leaf-50 px-2 py-1 text-sm font-medium text-leaf-800">
           {t('group.ownerSummary')
             .replace('{collected}', String(Math.round(((b.qty ?? 0) + b.group_joined_ha) * 100) / 100))
             .replace('{target}', String(b.group_target_ha))

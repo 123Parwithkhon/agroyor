@@ -1,7 +1,8 @@
 import 'server-only';
 import { getT } from '@/lib/i18n-server';
 import { authMessages } from '@/lib/auth-messages';
-import { DISTRICTS } from '@/lib/districts';
+import { placeOptions } from '@/lib/districts';
+import { placeLabels } from '@/lib/place-labels';
 import { EQUIPMENT_TYPES, PRICE_UNITS, priceUnitKey, typeKey } from '@/lib/equipment';
 import { WORKS, workKey } from '@/lib/works';
 
@@ -12,7 +13,8 @@ export async function equipmentFormProps() {
     msgs: await authMessages(),
     types: EQUIPMENT_TYPES.map((k) => ({ value: k, label: t(typeKey(k)) })),
     units: PRICE_UNITS.map((u) => ({ value: u, label: t(priceUnitKey(u)) })),
-    districts: DISTRICTS.map((d) => ({ value: d.code, label: d[lang] })),
+    places: placeOptions(lang),
+    placeLabels: placeLabels(t),
     works: WORKS.map((w) => ({ value: w, label: t(workKey(w)) })),
     labels: {
       works: t('eq.works'),
@@ -26,7 +28,8 @@ export async function equipmentFormProps() {
       type: t('eq.kind'),
       title: t('eq.title'),
       description: t('eq.description'),
-      district: t('auth.district'),
+      locality: t('place.locality'),
+      localityHint: t('place.localityHint'),
       price: t('eq.price'),
       priceUnit: t('eq.priceUnit'),
       withOperator: t('eq.withOperator'),

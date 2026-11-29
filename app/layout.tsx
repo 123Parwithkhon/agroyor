@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { preload } from 'react-dom';
 import { BottomNav } from '@/components/BottomNav';
+import { AiFab } from '@/components/ai/AiFab';
 import { OfflineSupport } from '@/components/OfflineSupport';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
@@ -34,8 +35,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Разрешаем увеличение пальцами (доступность) и учитываем вырезы экрана (safe-area)
   viewportFit: 'cover',
-  // Лазурит — цвет шапки, им же красится строка состояния Android
-  themeColor: '#1c3376',
+  // Зелень — цвет шапки, им же красится строка состояния Android
+  themeColor: '#255629',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -51,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="flex bg-sand-50 min-h-screen flex-col pb-[calc(70px+env(safe-area-inset-bottom))] font-sans text-stone-900 antialiased sm:pb-0">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3 focus:text-lapis-900"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3 focus:text-forest-900"
         >
           {t('common.skipToContent')}
         </a>
@@ -60,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {/* Скрипт целиком наш (lib/static-demo.ts), пользовательского ввода в нём нет */}
             {/* eslint-disable-next-line react/no-danger */}
             <script dangerouslySetInnerHTML={{ __html: staticDemoScript(t('demo.blocked')) }} />
-            <p role="note" className="bg-zar-400 px-4 py-2 text-center text-sm font-semibold text-lapis-900">
+            <p role="note" className="bg-wheat-400 px-4 py-2 text-center text-sm font-semibold text-forest-900">
               {t('demo.banner')}
             </p>
           </>
@@ -71,11 +72,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
         </main>
         <Footer t={t} />
+        <AiFab label={t('ai.open')} />
         <BottomNav
           ariaLabel={t('nav.main')}
           meHref={user ? '/me' : '/login'}
           badge={badge}
-          labels={{ home: t('nav.home'), equipment: t('nav.equipment'), prices: t('nav.prices'), me: t('nav.me') }}
+          labels={{ home: t('nav.home'), equipment: t('nav.equipment'), prices: t('nav.prices'), school: t('nav.school'), me: t('nav.me') }}
         />
       </body>
     </html>

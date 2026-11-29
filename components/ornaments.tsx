@@ -55,7 +55,7 @@ export function OrnateHeading({ children, as = 'h2' }: { children: React.ReactNo
   const Tag = as;
   return (
     <Tag
-      className={`flex items-center gap-2 font-bold text-lapis-900 ${as === 'h1' ? 'text-2xl' : 'text-xl'}`}
+      className={`flex items-center gap-2 font-bold text-forest-900 ${as === 'h1' ? 'text-2xl' : 'text-xl'}`}
     >
       <GirihStar className={`shrink-0 text-anor-600 ${as === 'h1' ? 'size-6' : 'size-5'}`} />
       <span>{children}</span>

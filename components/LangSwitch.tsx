@@ -21,7 +21,7 @@ export function LangSwitch({ lang, t }: { lang: Lang; t: T }) {
               aria-label={name.full}
               aria-current={active ? 'true' : undefined}
               className={`flex min-h-11 min-w-11 items-center justify-center rounded-md px-1.5 text-sm font-semibold ${
-                active ? 'bg-zar-400 text-lapis-900' : 'text-white hover:bg-white/10'
+                active ? 'bg-wheat-400 text-forest-900' : 'text-white hover:bg-white/10'
               }`}
             >
               {name.short}
@@ -46,7 +46,7 @@ export function LangSwitch({ lang, t }: { lang: Lang; t: T }) {
             aria-label={name.full}
             aria-pressed={active}
             className={`min-h-11 min-w-11 rounded-md px-1.5 text-sm font-semibold ${
-              active ? 'bg-zar-400 text-lapis-900' : 'text-white hover:bg-white/10'
+              active ? 'bg-wheat-400 text-forest-900' : 'text-white hover:bg-white/10'
             }`}
           >
             {name.short}

@@ -33,8 +33,8 @@ export function SmartHints({ board, lang, t, district }: { board: PriceBoard; la
   };
   const btn = 'inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-semibold';
   return (
-    <section className="rounded-xl border-2 border-zar-300 bg-zar-50 p-4" aria-labelledby="smart-hint">
-      <h2 id="smart-hint" className="flex items-center gap-2 font-bold text-lapis-900">
+    <section className="rounded-xl border-2 border-wheat-300 bg-wheat-50 p-4" aria-labelledby="smart-hint">
+      <h2 id="smart-hint" className="flex items-center gap-2 font-bold text-forest-900">
         <GirihStar className="size-5 text-anor-600" />
         {t('hint.title')}
       </h2>
@@ -50,10 +50,10 @@ export function SmartHints({ board, lang, t, district }: { board: PriceBoard; la
         {district && <span className="text-stone-600"> ({t('hint.inDistrict')})</span>}
       </p>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Link href={link('harvesting')} className={`${btn} bg-firuza-700 text-white hover:bg-firuza-800`}>
+        <Link href={link('harvesting')} className={`${btn} bg-leaf-700 text-white hover:bg-leaf-800`}>
           {t('hint.harvest')}
         </Link>
-        <Link href={link('transport')} className={`${btn} border-2 border-firuza-700 bg-white text-firuza-800 hover:bg-firuza-50`}>
+        <Link href={link('transport')} className={`${btn} border-2 border-leaf-700 bg-white text-leaf-800 hover:bg-leaf-50`}>
           {t('hint.transport')}
         </Link>
       </div>

@@ -10,7 +10,7 @@ import type { FormState } from '@/lib/form-state';
 import { resolveWorks } from '@/lib/works';
 
 const FIELDS = [
-  'type', 'title', 'description', 'district', 'price', 'priceUnit',
+  'type', 'title', 'description', 'district', 'locality', 'price', 'priceUnit',
   'workWidthM', 'fuelLPerH', 'powerHp', 'serviceRadiusKm',
 ] as const;
 
@@ -30,6 +30,7 @@ function parse(fd: FormData) {
     title: s('title'),
     description: s('description'),
     district: s('district'),
+    locality: s('locality'),
     price: s('price'),
     priceUnit: s('priceUnit'),
     withOperator: fd.get('withOperator') === 'on',
@@ -58,9 +59,9 @@ export async function createEquipmentAction(_prev: FormState, formData: FormData
 
   const works = resolveWorks(d.works, d.type);
   const [row] = await db()<{ id: string }[]>`
-    INSERT INTO equipment (owner_id, type, title, description, district, price, price_unit, with_operator, photos,
+    INSERT INTO equipment (owner_id, type, title, description, district, locality, price, price_unit, with_operator, photos,
                            works, work_width_m, fuel_l_per_h, power_hp, service_radius_km)
-    VALUES (${user.id}, ${d.type}, ${d.title}, ${d.description}, ${d.district}, ${d.price}, ${d.priceUnit},
+    VALUES (${user.id}, ${d.type}, ${d.title}, ${d.description}, ${d.district}, ${d.locality}, ${d.price}, ${d.priceUnit},
             ${d.withOperator}, ${d.photos}, ${works}, ${d.workWidthM}, ${d.fuelLPerH}, ${d.powerHp},
             ${d.serviceRadiusKm})
     RETURNING id::text AS id
@@ -82,7 +83,7 @@ export async function updateEquipmentAction(
 
   const rows = await db()`
     UPDATE equipment SET type = ${d.type}, title = ${d.title}, description = ${d.description},
-      district = ${d.district}, price = ${d.price}, price_unit = ${d.priceUnit},
+      district = ${d.district}, locality = ${d.locality}, price = ${d.price}, price_unit = ${d.priceUnit},
       with_operator = ${d.withOperator}, photos = ${d.photos}, works = ${resolveWorks(d.works, d.type)},
       work_width_m = ${d.workWidthM}, fuel_l_per_h = ${d.fuelLPerH}, power_hp = ${d.powerHp},
       service_radius_km = ${d.serviceRadiusKm}

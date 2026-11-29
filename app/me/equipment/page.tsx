@@ -21,7 +21,7 @@ export default async function MyEquipmentPage() {
       <OrnateHeading as="h1">{t('eq.my')}</OrnateHeading>
       <Link
         href="/me/equipment/new"
-        className="flex min-h-14 items-center justify-center rounded-xl bg-firuza-700 px-4 font-semibold text-white hover:bg-firuza-800 sm:self-start"
+        className="flex min-h-14 items-center justify-center rounded-xl bg-leaf-700 px-4 font-semibold text-white hover:bg-leaf-800 sm:self-start"
       >
         {t('eq.add')}
       </Link>
@@ -32,7 +32,7 @@ export default async function MyEquipmentPage() {
         <ul className="space-y-3">
           {items.map((it) => (
             <li key={it.id} className="rounded-xl border border-sand-200 bg-white p-4">
-              <Link href={`/equipment/${it.id}`} className="font-semibold text-lapis-900 underline-offset-2 hover:underline">
+              <Link href={`/equipment/${it.id}`} className="font-semibold text-forest-900 underline-offset-2 hover:underline">
                 {it.title}
               </Link>
               <p className="text-sm text-stone-600">

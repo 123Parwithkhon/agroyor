@@ -34,6 +34,7 @@ export default async function EditEquipmentPage({
             title: item.title,
             description: item.description,
             district: item.district,
+            locality: item.locality,
             price: item.price,
             priceUnit: item.price_unit,
             withOperator: item.with_operator,

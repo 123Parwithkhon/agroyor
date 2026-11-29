@@ -7,6 +7,8 @@ export type EquipmentListItem = {
   type: EquipmentType;
   title: string;
   district: string;
+  /** Джамоат или кишлак (может быть пустым) */
+  locality: string;
   price: number;
   price_unit: PriceUnit;
   with_operator: boolean;
@@ -42,7 +44,7 @@ const VISIBLE = 'e.active AND NOT e.hidden_by_admin AND NOT u.blocked';
 export async function listEquipment(limit: number): Promise<EquipmentListItem[]> {
   const sql = db();
   return sql<EquipmentListItem[]>`
-    SELECT e.id, e.type, e.title, e.district, e.price, e.price_unit, e.with_operator, e.photos,
+    SELECT e.id, e.type, e.title, e.district, e.locality, e.price, e.price_unit, e.with_operator, e.photos,
            u.name AS owner_name, r.avg AS owner_rating, coalesce(r.count, 0) AS owner_reviews
     FROM equipment e
     JOIN users u ON u.id = e.owner_id
@@ -58,7 +60,7 @@ export async function listEquipment(limit: number): Promise<EquipmentListItem[]>
 export async function getEquipment(id: number): Promise<EquipmentDetails | null> {
   const sql = db();
   const [row] = await sql<EquipmentDetails[]>`
-    SELECT e.id, e.type, e.title, e.description, e.district, e.price, e.price_unit, e.with_operator,
+    SELECT e.id, e.type, e.title, e.description, e.district, e.locality, e.price, e.price_unit, e.with_operator,
            e.photos, e.owner_id, u.name AS owner_name, u.phone AS owner_phone,
            e.works, e.work_width_m, e.fuel_l_per_h, e.power_hp, e.service_radius_km,
            r.avg AS owner_rating, coalesce(r.count, 0) AS owner_reviews

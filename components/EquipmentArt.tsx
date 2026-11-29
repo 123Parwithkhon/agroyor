@@ -3,14 +3,14 @@
 import type { EquipmentType } from '@/lib/equipment';
 
 const BACKGROUNDS: Record<EquipmentType, string> = {
-  tractor: 'from-lapis-800 to-lapis-700',
-  cultivator: 'from-firuza-800 to-firuza-600',
-  seeder: 'from-zar-700 to-zar-500',
-  sprayer: 'from-firuza-700 to-lapis-700',
-  harvester: 'from-zar-700 to-anor-700',
+  tractor: 'from-forest-800 to-forest-700',
+  cultivator: 'from-leaf-800 to-leaf-600',
+  seeder: 'from-wheat-700 to-wheat-500',
+  sprayer: 'from-leaf-700 to-forest-700',
+  harvester: 'from-wheat-700 to-anor-700',
   motoblock: 'from-anor-700 to-anor-600',
-  drone: 'from-lapis-900 to-firuza-700',
-  trailer: 'from-lapis-700 to-firuza-800',
+  drone: 'from-forest-900 to-leaf-700',
+  trailer: 'from-forest-700 to-leaf-800',
   other: 'from-stone-700 to-stone-500',
 };
 

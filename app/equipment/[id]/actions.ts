@@ -10,6 +10,7 @@ import { todayInDushanbe } from '@/lib/format';
 import { checkBookingDates, parseQty } from '@/lib/booking-rules';
 import { checkGroupRequest, checkJoin, parseArea } from '@/lib/group-rules';
 import { bookingSchema, fieldErrors } from '@/lib/validation';
+import { notifyBooking } from '@/lib/booking-mail';
 import type { FormState } from '@/lib/form-state';
 
 export async function createBookingAction(
@@ -63,11 +64,13 @@ export async function createBookingAction(
   `;
   if (clash.length > 0) return { error: 'err.datesTaken', values };
 
-  await sql`
+  const [created] = await sql<{ id: string }[]>`
     INSERT INTO bookings (equipment_id, renter_id, start_date, end_date, status, note, qty, group_open, group_target_ha)
     VALUES (${equipmentId}, ${user.id}, ${startDate}::date, ${endDate}::date, 'pending', ${comment},
             ${qty}, ${groupOpen}, ${target})
+    RETURNING id::text AS id
   `;
+  if (created) await notifyBooking(created.id, 'bookingNew');
   revalidatePath(`/equipment/${equipmentId}`);
   revalidatePath('/me');
   redirect('/me?notice=sent');

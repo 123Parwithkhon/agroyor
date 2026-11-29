@@ -1,3 +1,4 @@
+import { productPhoto } from '@/lib/product-photos';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -6,7 +7,7 @@ import { OrnateHeading } from '@/components/ornaments';
 import Delta from '@/components/prices/Delta';
 import PriceChart, { type ChartSeries } from '@/components/prices/PriceChart';
 import { productUnitKey } from '@/lib/equipment';
-import { formatDate, formatMoney, todayInDushanbe } from '@/lib/format';
+import { formatDate, formatDateShort, formatMoney, todayInDushanbe } from '@/lib/format';
 import { getT } from '@/lib/i18n-server';
 import { pickName, shiftDate } from '@/lib/prices-rules';
 import { getHistory, getProduct, listMarkets } from '@/lib/queries/prices-manage';
@@ -36,8 +37,11 @@ export default async function ProductPricesPage({ params, searchParams }: Props)
   if (!product) notFound();
 
   const from = shiftDate(todayInDushanbe(), -(days - 1));
-  const markets = await listMarkets(true);
+  const allMarkets = await listMarkets(true);
   const history = await getHistory(product.id, from);
+  // На графике — только рынки, по которым есть цены за период
+  const withHistory = new Set(history.map((r) => r.market_id));
+  const markets = withHistory.size ? allMarkets.filter((m) => withHistory.has(m.id)) : allMarkets;
 
   const keyOf = new Map(markets.map((m, i) => [m.id, `m${i}`]));
   const series: ChartSeries[] = markets.map((m, i) => ({
@@ -54,7 +58,7 @@ export default async function ProductPricesPage({ params, searchParams }: Props)
   for (const r of history) {
     const k = keyOf.get(r.market_id);
     if (!k) continue;
-    const row = byDate.get(r.price_date) ?? { label: formatDate(r.price_date, lang).replace(/\.\d{4}$|\s\d{4}$/, '') };
+    const row = byDate.get(r.price_date) ?? { label: formatDateShort(r.price_date, lang) };
     row[k] = r.price;
     byDate.set(r.price_date, row);
     const old = latest.get(r.market_id);
@@ -65,22 +69,34 @@ export default async function ProductPricesPage({ params, searchParams }: Props)
 
   const deltaLabels = { up: t('prc.up'), down: t('prc.down'), same: t('prc.same') };
   const name = pickName(product, lang);
+  const photo = productPhoto(product.name_en);
   const tab = (active: boolean) =>
     `inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium ${
-      active ? 'border-firuza-700 bg-firuza-700 text-white' : 'border-stone-300 bg-white'
+      active ? 'border-leaf-700 bg-leaf-700 text-white' : 'border-stone-300 bg-white'
     }`;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <Link href="/prices" className="inline-flex min-h-11 items-center gap-1 self-start font-semibold text-firuza-700">
+      <Link href="/prices" className="inline-flex min-h-11 items-center gap-1 self-start font-semibold text-leaf-700">
         <ArrowLeftIcon className="size-5" />
         {t('prc.back')}
       </Link>
-      <div>
-        <OrnateHeading as="h1">{name}</OrnateHeading>
-        <p className="mt-1 text-sm text-stone-600">
-          {t('prices.currency')} · 1 {t(productUnitKey(product.unit))}
-        </p>
+      <div className="flex items-center gap-4">
+        {photo && (
+          <figure className="shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element -- статичный файл 400 px */}
+            <img src={photo.src} alt={name} width={112} height={112} className="size-24 rounded-2xl object-cover ring-1 ring-sand-200 sm:size-28" />
+            <figcaption className="mt-1 max-w-28 truncate text-[10px] text-stone-500">
+              <a href={photo.source} className="underline" rel="noopener noreferrer" target="_blank">{photo.author}</a>, {photo.license}
+            </figcaption>
+          </figure>
+        )}
+        <div>
+          <OrnateHeading as="h1">{name}</OrnateHeading>
+          <p className="mt-1 text-sm text-stone-600">
+            {t('prices.currency')} · 1 {t(productUnitKey(product.unit))}
+          </p>
+        </div>
       </div>
 
       <div className="flex gap-2">
@@ -92,7 +108,7 @@ export default async function ProductPricesPage({ params, searchParams }: Props)
         </Link>
       </div>
 
-      <h2 className="text-lg font-semibold text-lapis-900">{t('prc.chartTitle')}</h2>
+      <h2 className="text-lg font-semibold text-forest-900">{t('prc.chartTitle')}</h2>
       {data.length === 0 ? (
         <p className="rounded-xl border border-sand-200 bg-white p-5 text-center text-stone-600">{t('prc.noHistory')}</p>
       ) : (
@@ -103,7 +119,7 @@ export default async function ProductPricesPage({ params, searchParams }: Props)
 
       {latest.size > 0 && (
         <section>
-          <h2 className="text-lg font-semibold text-lapis-900">{t('prc.latest')}</h2>
+          <h2 className="text-lg font-semibold text-forest-900">{t('prc.latest')}</h2>
           <ul className="mt-3 space-y-2">
             {markets.map((m) => {
               const l = latest.get(m.id);

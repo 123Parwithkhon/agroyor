@@ -25,15 +25,10 @@ type Props = {
   labels: { priceOf: string; open: string; error: string; approx: string };
 };
 
-// Границы Согдийской области — на широком экране карта открывается на всей области
-const SUGHD_BOUNDS: [LatLng, LatLng] = [
-  [39.25, 67.45],
-  [40.8, 70.85],
-];
-// На телефоне — Ферганская часть с тремя рынками (иначе масштаб слишком мелкий; Пенджикент — прокруткой)
-const FERGANA_BOUNDS: [LatLng, LatLng] = [
-  [39.8, 68.85],
-  [40.5, 70.75],
+// Весь Таджикистан — если техники по фильтру нет; иначе карта подстраивается под найденную технику
+const TAJIKISTAN_BOUNDS: [LatLng, LatLng] = [
+  [36.65, 67.35],
+  [41.05, 75.15],
 ];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
@@ -61,10 +56,8 @@ export default function EquipmentMap({ points, markets, products, prices, labels
     import('leaflet')
       .then((L) => {
         if (cancelled || !box.current) return;
-        const narrow = box.current.clientWidth < 640;
-        map = L.map(box.current, { scrollWheelZoom: false }).fitBounds(narrow ? FERGANA_BOUNDS : SUGHD_BOUNDS, {
-          padding: [24, 24],
-        });
+        const bounds = points.length > 0 ? L.latLngBounds(points.map((p) => p.at)) : L.latLngBounds(TAJIKISTAN_BOUNDS);
+        map = L.map(box.current, { scrollWheelZoom: false }).fitBounds(bounds, { padding: [32, 32], maxZoom: 11 });
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 18,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -72,14 +65,14 @@ export default function EquipmentMap({ points, markets, products, prices, labels
 
         for (const p of points) {
           // Радиус выезда — полупрозрачный круг, точка — сама техника
-          L.circle(p.at, { radius: p.radiusKm * 1000, color: '#0b7266', weight: 1, opacity: 0.4, fillOpacity: 0.06 }).addTo(map);
+          L.circle(p.at, { radius: p.radiusKm * 1000, color: '#2e7d23', weight: 1, opacity: 0.4, fillOpacity: 0.06 }).addTo(map);
           const popup = el('div', 'text-sm');
-          popup.append(el('b', 'block text-lapis-900', p.title), el('span', 'block text-stone-600', p.typeLabel));
-          popup.append(el('span', 'block font-semibold text-firuza-800', p.priceText));
+          popup.append(el('b', 'block text-forest-900', p.title), el('span', 'block text-stone-600', p.typeLabel));
+          popup.append(el('span', 'block font-semibold text-leaf-800', p.priceText));
           const link = el('a', 'mt-1 inline-block font-semibold underline', labels.open);
           link.href = p.href;
           popup.append(link);
-          L.circleMarker(p.at, { radius: 8, color: '#fff', weight: 2, fillColor: '#0b7266', fillOpacity: 1 })
+          L.circleMarker(p.at, { radius: 8, color: '#fff', weight: 2, fillColor: '#2e7d23', fillOpacity: 1 })
             .bindPopup(popup)
             .addTo(map);
         }

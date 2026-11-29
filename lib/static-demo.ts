@@ -7,8 +7,8 @@
 export const STATIC_DEMO = process.env.NEXT_PUBLIC_STATIC_DEMO === '1';
 export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
-/** Площади (га) в «Подборе комплекса» демо-версии — для них страницы сохранены заранее. */
-export const STATIC_AREAS = ['1', '2', '5'] as const;
+/** Площадь (га) в «Подборе комплекса» демо-версии — страницы сохранены заранее для каждого района страны. */
+export const STATIC_AREAS = ['2'] as const;
 
 /**
  * Параметры запроса → папка: пустые значения отбрасываются, ключи сортируются.
@@ -24,7 +24,7 @@ export function queryDir(params: Iterable<[string, string]>): string {
 }
 
 /** Пути, которые не являются страницами (файлы) — их не переводим и не кодируем. */
-export const ASSET_RE = /^\/(_next|demo-photos|fonts|icons|uploads)\/|^\/(icon\.svg|manifest\.webmanifest|robots\.txt|sw\.js)$/;
+export const ASSET_RE = /^\/(_next|demo-photos|products|fonts|icons|uploads)\/|^\/(icon\.svg|manifest\.webmanifest|robots\.txt|sw\.js)$/;
 
 /**
  * Скрипт для браузера (встраивается в <body> только в демо-версии). Работает в фазе capture,

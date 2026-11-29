@@ -48,7 +48,7 @@ export default function PriceEntryForm({ action, msgs, items, labels }: Props) {
       <p className="text-sm text-stone-600">{labels.quick} {labels.hint}</p>
       {hasLast && (
         <button type="button" onClick={fillLast}
-          className="min-h-11 w-full rounded-lg border-2 border-firuza-700 bg-white px-4 font-semibold text-firuza-800">
+          className="min-h-11 w-full rounded-lg border-2 border-leaf-700 bg-white px-4 font-semibold text-leaf-800">
           {labels.fillLast}
         </button>
       )}
@@ -66,7 +66,7 @@ export default function PriceEntryForm({ action, msgs, items, labels }: Props) {
           const suspicious = now !== null && it.last !== null && Math.abs(now - it.last) / it.last > 0.5;
           return (
             <div key={it.id} className="space-y-1">
-              <label htmlFor={`p-${it.id}`} className="block text-sm font-semibold text-lapis-900">
+              <label htmlFor={`p-${it.id}`} className="block text-sm font-semibold text-forest-900">
                 {it.name}
                 {it.unit ? <span className="font-normal text-stone-500">, {it.unit}</span> : null}
               </label>
@@ -82,16 +82,16 @@ export default function PriceEntryForm({ action, msgs, items, labels }: Props) {
                   placeholder={it.last !== null ? fmt(it.last) : ''}
                   onChange={(e) => setVals((v) => ({ ...v, [it.id]: e.target.value }))}
                   aria-invalid={err || suspicious ? true : undefined}
-                  className={`${control} pr-8 ${suspicious ? 'border-zar-500 ring-1 ring-zar-500' : ''}`}
+                  className={`${control} pr-8 ${suspicious ? 'border-wheat-500 ring-1 ring-wheat-500' : ''}`}
                 />
                 {trend !== null && trend !== 0 && (
-                  <span aria-hidden="true" className={`absolute top-1/2 right-2 -translate-y-1/2 ${trend > 0 ? 'text-anor-600' : 'text-firuza-700'}`}>
+                  <span aria-hidden="true" className={`absolute top-1/2 right-2 -translate-y-1/2 ${trend > 0 ? 'text-anor-600' : 'text-leaf-700'}`}>
                     {trend > 0 ? '▲' : '▼'}
                   </span>
                 )}
               </div>
               {it.last !== null && <p className="text-xs text-stone-500">{labels.last}: {fmt(it.last)}</p>}
-              {suspicious && <p className="text-xs font-medium text-zar-700">{labels.check}</p>}
+              {suspicious && <p className="text-xs font-medium text-wheat-700">{labels.check}</p>}
               {err && <p role="alert" className="text-sm text-anor-700">{err}</p>}
             </div>
           );
@@ -102,7 +102,7 @@ export default function PriceEntryForm({ action, msgs, items, labels }: Props) {
         <button
           type="submit"
           disabled={pending}
-          className="min-h-12 w-full rounded-lg bg-firuza-700 px-4 text-lg font-semibold text-white disabled:opacity-60"
+          className="min-h-12 w-full rounded-lg bg-leaf-700 px-4 text-lg font-semibold text-white disabled:opacity-60"
         >
           {labels.save}
         </button>

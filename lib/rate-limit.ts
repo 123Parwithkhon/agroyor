@@ -2,11 +2,11 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { db } from '@/lib/db';
 
-// Лимит: 10 попыток за 10 минут на связку телефон + IP
+// Лимит: 10 попыток за 10 минут на связку телефон/почта + IP
 const WINDOW_MINUTES = 10;
 const MAX_ATTEMPTS = 10;
 
-export type RateLimitAction = 'login' | 'login_api' | 'register' | 'booking' | 'demand' | 'trip';
+export type RateLimitAction = 'login' | 'login_api' | 'register' | 'booking' | 'demand' | 'trip' | 'email' | 'reset';
 
 async function clientIp(): Promise<string> {
   const h = await headers();

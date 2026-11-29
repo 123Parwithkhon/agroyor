@@ -4,7 +4,8 @@ import { OrnateHeading } from '@/components/ornaments';
 import { requireUser } from '@/lib/auth-guards';
 import { authMessages } from '@/lib/auth-messages';
 import { DEMAND_MAX_DAYS_AHEAD, DEMAND_RADIUS_KM } from '@/lib/demand';
-import { DISTRICTS } from '@/lib/districts';
+import { isDistrict, placeOptions } from '@/lib/districts';
+import { placeLabels } from '@/lib/place-labels';
 import { EQUIPMENT_TYPES, typeKey } from '@/lib/equipment';
 import { fill } from '@/lib/fill';
 import { todayInDushanbe } from '@/lib/format';
@@ -27,12 +28,12 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
   const home = await getUserDistrict(user.id);
 
   const type = (EQUIPMENT_TYPES as readonly string[]).includes(sp.type ?? '') ? sp.type! : 'harvester';
-  const district = DISTRICTS.some((d) => d.code === sp.district) ? sp.district! : (home ?? 'khujand');
+  const district = isDistrict(sp.district) ? sp.district : (home ?? 'khujand');
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
       <div>
-        <Link href="/requests" className="text-sm font-medium text-firuza-700 hover:underline">← {t('demand.listTitle')}</Link>
+        <Link href="/requests" className="text-sm font-medium text-leaf-700 hover:underline">← {t('demand.listTitle')}</Link>
         <OrnateHeading as="h1">{t('demand.newTitle')}</OrnateHeading>
         <p className="mt-2 text-stone-700">{fill(t('demand.newIntro'), { km: DEMAND_RADIUS_KM })}</p>
       </div>
@@ -40,7 +41,8 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
         action={createRequestAction}
         msgs={await authMessages()}
         types={EQUIPMENT_TYPES.map((k) => ({ value: k, label: t(typeKey(k)) }))}
-        districts={DISTRICTS.map((d) => ({ value: d.code, label: d[lang] }))}
+        places={placeOptions(lang)}
+        placeLabels={placeLabels(t)}
         today={today}
         maxDate={shiftDate(today, DEMAND_MAX_DAYS_AHEAD)}
         defaults={{ type, district, needDate: sp.date && sp.date >= today ? sp.date : shiftDate(today, 3), area: sp.area ?? '' }}

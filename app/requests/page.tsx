@@ -3,7 +3,9 @@ import { RequestCard } from '@/components/demand/RequestCard';
 import { OrnateHeading } from '@/components/ornaments';
 import { getCurrentUser } from '@/lib/auth-guards';
 import { DEMAND_RADIUS_KM } from '@/lib/demand';
-import { DISTRICTS } from '@/lib/districts';
+import { isDistrict, placeOptions } from '@/lib/districts';
+import { RegionDistrictSelect } from '@/components/RegionDistrictSelect';
+import { placeLabels } from '@/lib/place-labels';
 import { EQUIPMENT_TYPES, typeKey, type EquipmentType } from '@/lib/equipment';
 import { fill } from '@/lib/fill';
 import { authMessages } from '@/lib/auth-messages';
@@ -22,7 +24,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const { lang, t } = await getT();
   const user = await getCurrentUser();
   const type = (EQUIPMENT_TYPES as readonly string[]).includes(sp.type ?? '') ? (sp.type as EquipmentType) : undefined;
-  const district = DISTRICTS.some((d) => d.code === sp.district) ? sp.district : undefined;
+  const district = isDistrict(sp.district) ? sp.district : undefined;
 
   const list = await getOpenRequests({ type, district });
   const nearby = user ? await getNearbyRequests(user.id) : [];
@@ -42,19 +44,23 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         </Link>
       </div>
 
-      {sp.notice === 'responded' && <p role="status" className="rounded-lg bg-firuza-50 p-3 text-sm font-semibold text-firuza-800">{t('demand.respondedNotice')}</p>}
+      {sp.notice === 'responded' && <p role="status" className="rounded-lg bg-leaf-50 p-3 text-sm font-semibold text-leaf-800">{t('demand.respondedNotice')}</p>}
       {sp.error && <p role="alert" className="rounded-lg bg-anor-50 p-3 text-sm text-anor-700">{msgs[sp.error] ?? msgs['err.generic']}</p>}
 
-      <form className="grid gap-2 sm:grid-cols-3" role="search">
+      <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 lg:items-end" role="search">
         <select name="type" defaultValue={type ?? ''} aria-label={t('eq.kind')} className={control}>
           <option value="">{t('eq.kind')}: {t('eq.filterAll')}</option>
           {EQUIPMENT_TYPES.map((k) => <option key={k} value={k}>{t(typeKey(k))}</option>)}
         </select>
-        <select name="district" defaultValue={district ?? ''} aria-label={t('auth.district')} className={control}>
-          <option value="">{t('auth.district')}: {t('eq.filterAll')}</option>
-          {DISTRICTS.map((d) => <option key={d.code} value={d.code}>{d[lang]}</option>)}
-        </select>
-        <button type="submit" className="min-h-11 rounded-lg bg-firuza-700 px-4 font-semibold text-white">{t('eq.filterApply')}</button>
+        <RegionDistrictSelect
+          options={placeOptions(lang)}
+          labels={placeLabels(t, { filter: true })}
+          defaultDistrict={district}
+          visibleLabels={false}
+          idPrefix="req"
+          selectClassName={control}
+        />
+        <button type="submit" className="min-h-11 rounded-lg bg-leaf-700 px-4 font-semibold text-white">{t('eq.filterApply')}</button>
       </form>
 
       <section id="nearby">

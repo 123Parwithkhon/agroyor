@@ -8,8 +8,8 @@ import Icon from '@/components/landing/Icon';
 export function SeasonStrip({ season, t, activeType }: { season: Season; t: T; activeType?: string }) {
   const info = SEASON_INFO[season];
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-zar-50 px-4 py-3 ring-1 ring-zar-300">
-      <span className="text-sm font-bold text-lapis-900">
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-wheat-50 px-4 py-3 ring-1 ring-wheat-300">
+      <span className="text-sm font-bold text-forest-900">
         <Icon name="calendar" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('season.now')}: {t(seasonTitleKey(season))}
         <span className="ms-1 font-normal text-stone-600">({t(seasonMonthsKey(season))})</span>
       </span>
@@ -21,7 +21,7 @@ export function SeasonStrip({ season, t, activeType }: { season: Season; t: T; a
               href={`/equipment?type=${k}`}
               aria-current={activeType === k ? 'true' : undefined}
               className={`inline-flex min-h-9 items-center rounded-full px-3 text-sm font-semibold transition ${
-                activeType === k ? 'bg-lapis-900 text-zar-300' : 'bg-white text-lapis-800 ring-1 ring-zar-300 hover:bg-lapis-900 hover:text-white'
+                activeType === k ? 'bg-forest-900 text-wheat-300' : 'bg-white text-forest-800 ring-1 ring-wheat-300 hover:bg-forest-900 hover:text-white'
               }`}
             >
               {t(typeKey(k))}

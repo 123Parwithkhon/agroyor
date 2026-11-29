@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChartIcon, HomeIcon, TractorIcon, UserIcon } from '@/components/icons';
+import { BookIcon, ChartIcon, HomeIcon, TractorIcon, UserIcon } from '@/components/icons';
 
 type Props = {
-  labels: { home: string; equipment: string; prices: string; me: string };
+  labels: { home: string; equipment: string; prices: string; school: string; me: string };
   ariaLabel: string;
   /** Вкладка «Кабинет»: /me для вошедшего, иначе /login */
   meHref: string;
@@ -25,6 +25,7 @@ export function BottomNav({ labels, ariaLabel, meHref, badge }: Props) {
     { href: '/', label: labels.home, Icon: HomeIcon, current: pathname === '/', count: 0 },
     { href: '/equipment', label: labels.equipment, Icon: TractorIcon, current: startsWith('/equipment'), count: 0 },
     { href: '/prices', label: labels.prices, Icon: ChartIcon, current: startsWith('/prices'), count: 0 },
+    { href: '/school', label: labels.school, Icon: BookIcon, current: startsWith('/school'), count: 0 },
     {
       href: meHref,
       label: labels.me,
@@ -40,19 +41,19 @@ export function BottomNav({ labels, ariaLabel, meHref, badge }: Props) {
       className="fixed inset-x-0 bottom-0 z-40 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgb(21_38_87/0.08)] sm:hidden"
     >
       <div aria-hidden="true" className="ornament-strip-thin" />
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {items.map(({ href, label, Icon, current, count }) => (
           <li key={href}>
             <Link
               href={href}
               aria-current={current ? 'page' : undefined}
               className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[13px] leading-tight font-medium ${
-                current ? 'text-lapis-900' : 'text-stone-600'
+                current ? 'text-forest-900' : 'text-stone-600'
               }`}
             >
               <span
                 className={`relative flex h-8 w-14 items-center justify-center rounded-full ${
-                  current ? 'bg-zar-300 text-lapis-900' : ''
+                  current ? 'bg-wheat-300 text-forest-900' : ''
                 }`}
               >
                 <Icon className="size-6" />

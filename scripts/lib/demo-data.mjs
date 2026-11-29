@@ -1,7 +1,11 @@
 // Демо-данные для локальной разработки и показа (npm run db:seed -- --demo).
 // В продакшен не попадают: сид с --demo работает только с локальной PGlite.
 
-/** Пользователи (пароль у всех demo1234). Телефоны +99290000000N. */
+/**
+ * Пользователи (пароль у всех demo1234). Телефон: +992 и (900000000 + N), почта farmerN@example.com
+ * (example.com зарезервирован — письма туда не отправляются, см. lib/mail.ts).
+ * 1–9 — Согд; 10–18 — Хатлон, районы республиканского подчинения, Душанбе, ГБАО.
+ */
 export const DEMO_USERS = [
   { n: 1, name: 'Раҳимҷон Каримов', district: 'b-gafurov', roles: ['user'] },
   { n: 2, name: 'Фарҳод Назаров', district: 'istaravshan', roles: ['user'] },
@@ -12,7 +16,19 @@ export const DEMO_USERS = [
   { n: 7, name: 'Шоҳрух Аминов', district: 'j-rasulov', roles: ['user'] },
   { n: 8, name: 'Дилноза Қодирова', district: 'zafarobod', roles: ['user'] },
   { n: 9, name: 'Абдуллоҳ Шарипов', district: 'panjakent', roles: ['user'] },
+  { n: 10, name: 'Нодир Сафаров', district: 'vakhsh', roles: ['user'] },
+  { n: 11, name: 'Гулрухсор Мирзоева', district: 'kulob', roles: ['user'] },
+  { n: 12, name: 'Сӯҳроб Давлатов', district: 'j-balkhi', roles: ['user'] },
+  { n: 13, name: 'Меҳрубон Назарова', district: 'hisor', roles: ['user'] },
+  { n: 14, name: 'Фирдавс Раҷабов', district: 'rudaki', roles: ['user'] },
+  { n: 15, name: 'Умед Холов', district: 'tursunzoda', roles: ['user'] },
+  { n: 16, name: 'Шаҳло Азизова', district: 'dushanbe', roles: ['user'] },
+  { n: 17, name: 'Давлат Мамадназаров', district: 'khorugh', roles: ['user'] },
+  { n: 18, name: 'Ойниса Шарифова', district: 'farkhor', roles: ['user'] },
 ];
+
+export const demoPhone = (n) => `+992${900000000 + n}`;
+export const demoEmail = (n) => `farmer${n}@example.com`;
 
 /**
  * Объявления: owner — номер пользователя (n). key — для ссылок из броней ниже.
@@ -47,6 +63,41 @@ export const DEMO_EQUIPMENT = [
     description: 'Ядаки хурд барои мева ва сабзавот.' },
   { key: 'backpack', owner: 9, type: 'sprayer', title: 'Опрыскиватель ранцевый', district: 'panjakent', price: 25, unit: 'day', op: false,
     description: 'Дорупошаки дастӣ барои боғ ва токзор. 16 литр.' },
+  // Хатлон
+  { key: 'mtz80v', owner: 10, type: 'tractor', title: 'Трактор МТЗ-80', district: 'vakhsh', price: 320, unit: 'hectare', op: true,
+    locality: 'ҷамоати Тоҷикистон',
+    description: 'Шудгор ва тайёр кардани замин барои пахта ва гандум. Механизатор ва сӯзишворӣ дар нарх.' },
+  { key: 'cotton', owner: 10, type: 'harvester', title: 'Пахтачинак МХ-1.8', district: 'vakhsh', price: 700, unit: 'hectare', op: true,
+    description: 'Мошини пахтачинӣ: ду қатор дар як гузар. Бо механизатори ботаҷриба.' },
+  { key: 'krn42', owner: 12, type: 'cultivator', title: 'Культиватор КРН-4.2', district: 'j-balkhi', price: 220, unit: 'day', op: false,
+    description: 'Культиватсияи қаторҳои пахта ва ҷуворимакка. Ба МТЗ-80/82 мувофиқ.' },
+  { key: 'stx4', owner: 12, type: 'seeder', title: 'Сеялка хлопковая СТХ-4', district: 'j-balkhi', price: 260, unit: 'hectare', op: true,
+    description: 'Кишти тухми пахта дар 4 қатор бо масофаи баробар.' },
+  { key: 'agras30', owner: 11, type: 'drone', title: 'Дрон DJI Agras T30', district: 'kulob', price: 110, unit: 'hectare', op: true,
+    description: 'Дорупошии боғ ва киштзор бо дрон. То 30 гектар дар як рӯз, бе поймол кардани кишт.' },
+  { key: 'b892', owner: 11, type: 'tractor', title: 'Трактор Беларус 892', district: 'kulob', price: 420, unit: 'hectare', op: true,
+    description: 'Трактори чорчарха барои шудгори чуқур ва заминҳои нишебдор.' },
+  { key: 'mtz821', owner: 18, type: 'tractor', title: 'Трактор МТЗ-82.1', district: 'farkhor', price: 330, unit: 'hectare', op: true,
+    locality: 'деҳаи Ғаллаорол',
+    description: 'Шудгор, борона ва кашонидани бор. Механизатор — соҳиби трактор.' },
+  // Районы республиканского подчинения
+  { key: 'pts6', owner: 13, type: 'trailer', title: 'Прицеп 2ПТС-6', district: 'hisor', price: 180, unit: 'day', op: false,
+    description: 'Ядаки калон то 6 тонна: ҳосил, пору, хашак.' },
+  { key: 'claas', owner: 13, type: 'harvester', title: 'Комбайн Claas Dominator', district: 'hisor', price: 950, unit: 'hectare', op: true,
+    description: 'Ҷамъоварии гандум ва ҷав. Ҳосили тоза, талафоти кам.' },
+  { key: 'khutorok', owner: 14, type: 'motoblock', title: 'Мотоблок Хуторок', district: 'rudaki', price: 30, unit: 'hour', op: false,
+    description: 'Барои полиз, гармхона ва замини назди ҳавлӣ. Фреза ва плуг дорад.' },
+  { key: 'opsh600', owner: 15, type: 'sprayer', title: 'Опрыскиватель ОПШ-600', district: 'tursunzoda', price: 200, unit: 'day', op: true,
+    description: 'Дорупошии боғ ва токзор. Зарфи 600 литр.' },
+  // Душанбе
+  { key: 'gazel', owner: 16, type: 'other', title: 'Мошини боркаш ГАЗель (то 1,5 т)', district: 'dushanbe', price: 400, unit: 'day', op: true,
+    description: 'Кашонидани мева ва сабзавот аз деҳа ба бозорҳои Душанбе. Ронанда дар нарх.' },
+  { key: 'epump', owner: 16, type: 'other', title: 'Насоси барқӣ барои обёрӣ', district: 'dushanbe', price: 60, unit: 'day', op: false,
+    description: 'Насоси барқӣ 3 кВт барои обёрии боғ ва полиз. Шланг 30 метр.' },
+  // ГБАО
+  { key: 'motogbao', owner: 17, type: 'motoblock', title: 'Мотоблок барои заминҳои кӯҳӣ', district: 'khorugh', price: 35, unit: 'hour', op: false,
+    locality: 'деҳаи Поршинев',
+    description: 'Сабук ва устувор — барои қитъаҳои хурди кӯҳӣ ва картошка.' },
 ];
 
 /**
@@ -82,6 +133,23 @@ export const DEMO_BOOKINGS = [
   { eq: 'mtz82', renter: 5, from: 8, to: 9, status: 'pending', note: 'Агар имкон бошад, субҳи барвақт' },
   { eq: 'mtz1221', renter: 7, from: 2, to: 3, status: 'pending', note: '' },
   { eq: 'op2000', renter: 9, from: -5, to: -5, status: 'rejected', note: '' },
+  // Другие регионы
+  { eq: 'mtz80v', renter: 12, from: -30, to: -29, status: 'done', note: 'Шудгор барои пахта',
+    reviews: [
+      { by: 'renter', rating: 5, text: 'Замин барои пахта хуб тайёр шуд. Сари вақт омад.' },
+      { by: 'owner', rating: 5, text: 'Ҳамкории хуб.' },
+    ] },
+  { eq: 'agras30', renter: 18, from: -12, to: -12, status: 'done', note: 'Дорупошии боғ',
+    reviews: [{ by: 'renter', rating: 5, text: 'Дорупошӣ тез ва баробар. 6 гектар дар 2 соат!' }] },
+  { eq: 'pts6', renter: 14, from: -8, to: -8, status: 'done', note: '',
+    reviews: [{ by: 'renter', rating: 4, text: 'Ядак калон ва бароҳат, фақат шина иваз кардан лозим.' }] },
+  { eq: 'claas', renter: 15, from: -45, to: -44, status: 'done', note: 'Гандум',
+    reviews: [{ by: 'renter', rating: 5, text: 'Комбайн тоза ҷамъ кард, талафот кам буд.' }] },
+  { eq: 'khutorok', renter: 16, from: -6, to: -6, status: 'done', note: '',
+    reviews: [{ by: 'renter', rating: 5, text: 'Барои полизи хурд беҳтарин.' }] },
+  { eq: 'b892', renter: 18, from: 4, to: 5, status: 'confirmed', note: 'Шудгори тирамоҳӣ' },
+  { eq: 'cotton', renter: 12, from: 14, to: 16, status: 'pending', note: 'Ҷамъоварии пахта, 5 гектар' },
+  { eq: 'gazel', renter: 14, from: 2, to: 2, status: 'pending', note: 'Себ ба бозори Меҳргон' },
 ];
 
 /** Базовые цены (сомони за единицу) и разница рынков: Хуҷанд дороже, Исфара дешевле. */
@@ -106,6 +174,20 @@ export const DEMO_SPECS = {
   pump: { works: ['irrigation'], power: 15, fuel: 3, radius: 15 },
   pts2: { radius: 30 },
   backpack: { works: ['spraying'], radius: 5 },
+  mtz80v: { power: 80, width: 2.1, fuel: 9, radius: 30 },
+  cotton: { power: 120, width: 1.8, fuel: 15, radius: 40 },
+  krn42: { width: 4.2, radius: 25 },
+  stx4: { width: 3.6, radius: 30 },
+  agras30: { width: 9, radius: 40 },
+  b892: { power: 89, width: 2.5, fuel: 10, radius: 35 },
+  mtz821: { power: 81, width: 2.1, fuel: 9, radius: 25 },
+  pts6: { radius: 40 },
+  claas: { power: 200, width: 5.4, fuel: 22, radius: 60 },
+  khutorok: { power: 7, width: 0.8, fuel: 1.4, radius: 10 },
+  opsh600: { width: 12, radius: 25 },
+  gazel: { works: ['transport'], radius: 80 },
+  epump: { works: ['irrigation'], power: 4, radius: 15 },
+  motogbao: { power: 6, width: 0.8, fuel: 1.2, radius: 15 },
 };
 
 /**
@@ -135,6 +217,21 @@ export const DEMO_PHOTOS = {
   pts4: '/demo-photos/pts4.jpg',
   pts2: '/demo-photos/pts2.jpg',
   pump: '/demo-photos/pump.jpg',
+  // Те же снимки для такой же техники в других регионах (авторство то же — по адресу снимка)
+  mtz80v: '/demo-photos/mtz82.jpg',
+  mtz821: '/demo-photos/mtz82.jpg',
+  b892: '/demo-photos/mtz1221.jpg',
+  krn42: '/demo-photos/kps4.jpg',
+  agras30: '/demo-photos/agras30.jpg',
+  pts6: '/demo-photos/pts4.jpg',
+  khutorok: '/demo-photos/neva.jpg',
+  opsh600: '/demo-photos/op2000.jpg',
+  epump: '/demo-photos/pump.jpg',
+  motogbao: '/demo-photos/zubr.jpg',
+  cotton: '/demo-photos/cotton.jpg',
+  stx4: '/demo-photos/stx4.jpg',
+  claas: '/demo-photos/claas.jpg',
+  gazel: '/demo-photos/gazel.jpg',
 };
 
 /**
@@ -148,6 +245,10 @@ export const DEMO_REQUESTS = [
   { user: 9, type: 'harvester', district: 'isfara', from: 9, area: 3, budget: null, note: 'Ҷав' },
   { user: 8, type: 'drone', district: 'konibodom', from: 5, area: 5, budget: 130, note: 'Дорупошии боғи себ', respond: ['t40'] },
   { user: 7, type: 'seeder', district: 'j-rasulov', from: 10, area: 2, budget: null, note: '' },
+  { user: 15, type: 'harvester', district: 'tursunzoda', from: 7, area: 3, budget: 800, note: 'Ҷамъоварии гандум' },
+  { user: 17, type: 'motoblock', district: 'khorugh', from: 3, area: 0.5, budget: null, note: 'Барои замини назди хона' },
+  { user: 12, type: 'drone', district: 'j-balkhi', from: 6, area: 8, budget: 110, note: 'Дорупошии пахта', respond: ['agras30'] },
+  { user: 11, type: 'cultivator', district: 'kulob', from: 9, area: 2, budget: null, note: '' },
 ];
 
 /**

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateField } from '@/components/DateField';
 import { useActionState, useState } from 'react';
 import BookingCalendar from '@/components/booking/BookingCalendar';
 import {
@@ -9,6 +10,7 @@ import type { CalendarLabels } from '@/lib/calendar-labels';
 import type { FormState } from '@/lib/form-state';
 import { formatAmount, formatMoney } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
+import { WeatherAdvisor } from '@/components/booking/WeatherAdvisor';
 
 type Props = {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -20,6 +22,8 @@ type Props = {
   unit: 'day' | 'hectare' | 'hour';
   booked: DateRange[];
   calendar: CalendarLabels;
+  /** Погодная подсказка под тип техники (без координат района — не показываем) */
+  weather?: Omit<React.ComponentProps<typeof WeatherAdvisor>, 'sel' | 'onMove' | 'isFree' | 'today' | 'lang' | 'weekdays'>;
   labels: {
     start: string; end: string; comment: string; submit: string;
     calcTitle: string; qty: string; total: string; busy: string; note: string; pickHint: string;
@@ -35,7 +39,7 @@ const control = 'min-h-11 w-full rounded-lg border border-stone-300 bg-white px-
  * Заявка на бронь: выбор дат нажатием в календаре (или в полях дат) и мгновенный расчёт стоимости.
  * Расчёт — подсказка для фермера; сервер всё равно проверяет даты и пересечения сам.
  */
-export default function BookingForm({ action, msgs, lang, today, price, unit, booked, calendar, labels }: Props) {
+export default function BookingForm({ action, msgs, lang, today, price, unit, booked, calendar, weather, labels }: Props) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, null);
   const [sel, setSel] = useState({ start: state?.values?.startDate ?? '', end: state?.values?.endDate ?? '' });
   const [qtyRaw, setQtyRaw] = useState(state?.values?.qty ?? '');
@@ -64,6 +68,19 @@ export default function BookingForm({ action, msgs, lang, today, price, unit, bo
           selected={sel}
           onPick={(d) => setSel((s) => pickDate(s, d))}
         />
+        {weather && (
+          <div className="border-t border-sand-200 pt-3">
+            <WeatherAdvisor
+              {...weather}
+              lang={lang}
+              today={today}
+              weekdays={calendar.weekdays}
+              sel={sel.start ? sel : undefined}
+              isFree={(s, e) => !rangeOverlaps(s, e, booked)}
+              onMove={(r) => setSel(r)}
+            />
+          </div>
+        )}
       </div>
 
       <div className="space-y-4 rounded-xl border border-sand-200 bg-white p-4">
@@ -73,14 +90,14 @@ export default function BookingForm({ action, msgs, lang, today, price, unit, bo
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <label htmlFor="f-startDate" className="block text-sm font-medium">{labels.start}</label>
-            <input id="f-startDate" name="startDate" type="date" min={today} required value={sel.start}
-              onChange={(e) => setSel((s) => ({ start: e.target.value, end: s.end && s.end < e.target.value ? '' : s.end }))}
+            <DateField id="f-startDate" name="startDate" min={today} required value={sel.start} lang={lang}
+              onChange={(v) => setSel((s) => ({ start: v, end: s.end && s.end < v ? '' : s.end }))}
               className={control} />
           </div>
           <div className="space-y-1">
             <label htmlFor="f-endDate" className="block text-sm font-medium">{labels.end}</label>
-            <input id="f-endDate" name="endDate" type="date" min={sel.start || today} required value={sel.end}
-              onChange={(e) => setSel((s) => ({ ...s, end: e.target.value }))} className={control} />
+            <DateField id="f-endDate" name="endDate" min={sel.start || today} required value={sel.end} lang={lang}
+              onChange={(v) => setSel((s) => ({ ...s, end: v }))} className={control} />
           </div>
         </div>
         {(f?.startDate || f?.endDate) && (
@@ -98,8 +115,8 @@ export default function BookingForm({ action, msgs, lang, today, price, unit, bo
 
         {/* Складчина: только для оплаты за гектар — каждый сосед платит за свои гектары */}
         {unit === 'hectare' && (
-          <div className="space-y-2 rounded-lg border border-firuza-600 bg-firuza-50 p-3">
-            <label className="flex min-h-11 items-center gap-3 font-semibold text-firuza-800">
+          <div className="space-y-2 rounded-lg border border-leaf-600 bg-leaf-50 p-3">
+            <label className="flex min-h-11 items-center gap-3 font-semibold text-leaf-800">
               <input type="checkbox" name="group" checked={group} onChange={(e) => setGroup(e.target.checked)} className="size-5" />
               {labels.groupOpen}
             </label>
@@ -123,21 +140,21 @@ export default function BookingForm({ action, msgs, lang, today, price, unit, bo
         </div>
 
         {/* Расчёт стоимости обновляется сразу при выборе дат или вводе площади */}
-        <div className="rounded-lg border-2 border-zar-300 bg-zar-50 p-3" aria-live="polite">
-          <p className="text-sm font-semibold text-lapis-900">{labels.calcTitle}</p>
+        <div className="rounded-lg border-2 border-wheat-300 bg-wheat-50 p-3" aria-live="polite">
+          <p className="text-sm font-semibold text-forest-900">{labels.calcTitle}</p>
           {busy && <p role="alert" className="mt-1 text-sm font-medium text-anor-700">{labels.busy}</p>}
           {tooLong && <p role="alert" className="mt-1 text-sm font-medium text-anor-700">{m('err.datesTooLong')}</p>}
           {total !== null && qty !== null && (
             <p className="mt-1 text-lg tabular-nums">
               {formatAmount(qty, lang)} {unitLabel} × {formatMoney(price, lang)} ={' '}
-              <strong className="text-firuza-800">{formatMoney(total, lang)}</strong>
+              <strong className="text-leaf-800">{formatMoney(total, lang)}</strong>
             </p>
           )}
           <p className="mt-1 text-xs text-stone-600">{labels.note}</p>
         </div>
 
         <button type="submit" disabled={pending || busy || tooLong}
-          className="min-h-12 w-full rounded-lg bg-firuza-700 px-4 font-semibold text-white disabled:opacity-60">
+          className="min-h-12 w-full rounded-lg bg-leaf-700 px-4 font-semibold text-white disabled:opacity-60">
           {labels.submit}
         </button>
       </div>

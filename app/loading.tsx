@@ -5,8 +5,8 @@ import { getT } from '@/lib/i18n-server';
 export default async function Loading() {
   const { t } = await getT();
   return (
-    <div role="status" className="flex items-center justify-center gap-3 py-16 text-lapis-900">
-      <GirihStar className="animate-girih size-8 text-zar-500" />
+    <div role="status" className="flex items-center justify-center gap-3 py-16 text-forest-900">
+      <GirihStar className="animate-girih size-8 text-wheat-500" />
       {t('common.loading')}
     </div>
   );

@@ -36,7 +36,7 @@ export default function PasswordForm({ msgs, labels }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 w-full rounded-lg bg-firuza-700 px-4 font-semibold text-white disabled:opacity-60"
+        className="min-h-11 w-full rounded-lg bg-leaf-700 px-4 font-semibold text-white disabled:opacity-60"
       >
         {labels.save}
       </button>

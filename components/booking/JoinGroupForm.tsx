@@ -23,7 +23,7 @@ export default function JoinGroupForm({ action, msgs, lang, pricePerHa, labels }
   const inputId = useId();
 
   if (state?.notice) {
-    return <p role="status" className="rounded-lg bg-firuza-50 p-3 font-semibold text-firuza-800">{labels.joinedNotice}</p>;
+    return <p role="status" className="rounded-lg bg-leaf-50 p-3 font-semibold text-leaf-800">{labels.joinedNotice}</p>;
   }
   return (
     <form action={formAction} className="mt-3 space-y-2">
@@ -41,14 +41,14 @@ export default function JoinGroupForm({ action, msgs, lang, pricePerHa, labels }
           />
         </div>
         <button type="submit" disabled={pending || parsed === null}
-          className="min-h-11 rounded-lg bg-firuza-700 px-4 font-semibold text-white disabled:opacity-60">
+          className="min-h-11 rounded-lg bg-leaf-700 px-4 font-semibold text-white disabled:opacity-60">
           {labels.join}
         </button>
       </div>
       {state?.fields?.area && <p role="alert" className="text-sm text-anor-700">{m(state.fields.area)}</p>}
       {parsed !== null && (
         <p className="text-sm text-stone-700" aria-live="polite">
-          {labels.share}: <b className="text-firuza-800">{formatMoney(shareCost(parsed, pricePerHa), lang)}</b>
+          {labels.share}: <b className="text-leaf-800">{formatMoney(shareCost(parsed, pricePerHa), lang)}</b>
         </p>
       )}
     </form>

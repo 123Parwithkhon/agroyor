@@ -1,7 +1,10 @@
 'use client';
 
+import { DateField } from '@/components/DateField';
 import { useActionState } from 'react';
 import type { FormState } from '@/lib/form-state';
+import { RegionDistrictSelect } from '@/components/RegionDistrictSelect';
+import type { PlaceOptions } from '@/lib/districts';
 import Icon from '@/components/landing/Icon';
 
 type Option = { value: string; label: string };
@@ -10,7 +13,8 @@ type Props = {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   msgs: Record<string, string>;
   types: Option[];
-  districts: Option[];
+  places: PlaceOptions;
+  placeLabels: React.ComponentProps<typeof RegionDistrictSelect>['labels'];
   today: string;
   maxDate: string;
   defaults: { type: string; district: string; needDate: string; area: string };
@@ -23,7 +27,7 @@ type Props = {
 const control = 'min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-base';
 
 /** «Кинуть клич»: какая техника, где, когда, сколько гектаров и бюджет. Проверки — на сервере. */
-export default function DemandForm({ action, msgs, types, districts, today, maxDate, defaults, labels }: Props) {
+export default function DemandForm({ action, msgs, types, places, placeLabels, today, maxDate, defaults, labels }: Props) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, null);
   const v = state?.values;
   const m = (key?: string) => (key ? (msgs[key] ?? msgs['err.generic']) : undefined);
@@ -43,16 +47,18 @@ export default function DemandForm({ action, msgs, types, districts, today, maxD
         </select>
         {err('type')}
       </label>
-      <label className="grid gap-1 text-sm font-medium">
-        {labels.district}
-        <select name="district" defaultValue={v?.district ?? defaults.district} className={control} {...aria('district')}>
-          {districts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-        {err('district')}
-      </label>
+      <RegionDistrictSelect
+        options={places}
+        labels={placeLabels}
+        defaultDistrict={v?.district || defaults.district}
+        required
+        idPrefix="dem"
+        selectClassName={control}
+        error={m(state?.fields?.district)}
+      />
       <label className="grid gap-1 text-sm font-medium">
         {labels.needDate}
-        <input type="date" name="needDate" min={today} max={maxDate} required
+        <DateField name="needDate" min={today} max={maxDate} required
           defaultValue={v?.needDate ?? defaults.needDate} className={control} {...aria('needDate')} />
         {err('needDate')}
       </label>

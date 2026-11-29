@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState } from 'react';
 import { loginAction } from '@/app/login/actions';
 import type { FormState } from '@/lib/form-state';
@@ -8,7 +9,7 @@ import Field from './Field';
 type Props = {
   next: string;
   msgs: Record<string, string>;
-  labels: { phone: string; phoneHint: string; password: string; submit: string };
+  labels: { login: string; loginHint: string; password: string; submit: string; forgot: string };
 };
 
 export default function LoginForm({ next, msgs, labels }: Props) {
@@ -24,14 +25,12 @@ export default function LoginForm({ next, msgs, labels }: Props) {
         </p>
       )}
       <Field
-        label={labels.phone}
-        defaultValue={state?.values?.phone}
-        name="phone"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        hint={labels.phoneHint}
-        error={m(state?.fields?.phone)}
+        label={labels.login}
+        defaultValue={state?.values?.login}
+        name="login"
+        autoComplete="username"
+        hint={labels.loginHint}
+        error={m(state?.fields?.login)}
       />
       <Field
         label={labels.password}
@@ -43,10 +42,15 @@ export default function LoginForm({ next, msgs, labels }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 w-full rounded-lg bg-firuza-700 px-4 font-semibold text-white disabled:opacity-60"
+        className="min-h-11 w-full rounded-lg bg-leaf-700 px-4 font-semibold text-white disabled:opacity-60"
       >
         {labels.submit}
       </button>
+      <p className="text-center text-sm">
+        <Link href="/forgot-password" className="inline-flex min-h-11 items-center font-semibold text-leaf-700 underline">
+          {labels.forgot}
+        </Link>
+      </p>
     </form>
   );
 }

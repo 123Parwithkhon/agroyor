@@ -52,20 +52,20 @@ export default async function AnalyticsPage() {
       </div>
 
       {/* Счётчики: зелёное и климатическое финансирование */}
-      <section className="hero-sky on-dark rounded-3xl p-5 text-white shadow-xl sm:p-8" aria-label={t('an.impactTitle')}>
-        <p className="text-sm font-semibold uppercase tracking-wide text-zar-300">{t('an.impactTitle')}</p>
+      <section className="on-dark rounded-3xl bg-gradient-to-br from-forest-800 to-forest-900 p-5 text-white shadow-xl sm:p-8" aria-label={t('an.impactTitle')}>
+        <p className="text-sm font-bold uppercase tracking-wide text-wheat-300">{t('an.impactTitle')}</p>
         <dl className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {counters.map((c) => (
-            <div key={c.label} className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur">
-              <dt className="text-sm text-lapis-100/90">
+            <div key={c.label} className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/20">
+              <dt className="text-sm font-medium text-white">
                 <Icon name={c.icon} className="me-1.5 inline-block size-[1.1em] align-[-0.15em]" />
                 {c.label}
               </dt>
-              <dd className="mt-1 text-2xl font-extrabold tabular-nums text-zar-300 sm:text-3xl">{c.value}</dd>
+              <dd className="mt-1 text-3xl font-extrabold tabular-nums text-wheat-300 sm:text-4xl">{c.value}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-sm text-lapis-100/80">
+        <p className="mt-4 text-sm text-forest-100">
           {fill(t('an.impactText'), { bookings: a.impact.bookings, liters: n(a.impact.litersSaved), ha: formatAmount(a.hectares, lang) })}
         </p>
       </section>
@@ -96,7 +96,7 @@ export default async function AnalyticsPage() {
         <div className="relative overflow-x-auto rounded-2xl bg-white ring-1 ring-sand-200">
           <table className="w-full min-w-[30rem] text-sm">
             <caption className="sr-only">{t('an.mapTitle')}</caption>
-            <thead className="bg-lapis-900 text-left text-white">
+            <thead className="bg-forest-900 text-left text-white">
               <tr>
                 <th scope="col" className="p-3">{t('auth.district')}</th>
                 <th scope="col" className="p-3 text-right">{t('an.machines')}</th>
@@ -126,7 +126,7 @@ export default async function AnalyticsPage() {
       {/* Дефицит и простой */}
       <section className="grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border-t-4 border-anor-600 bg-white p-5 ring-1 ring-sand-200">
-          <h2 className="text-lg font-bold text-lapis-900"><Icon name="flame" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('an.shortTitle')}</h2>
+          <h2 className="text-lg font-bold text-forest-900"><Icon name="flame" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('an.shortTitle')}</h2>
           {a.shortages.length === 0 ? (
             <p className="mt-2 text-sm text-stone-600">{t('an.shortNone')}</p>
           ) : (
@@ -143,12 +143,12 @@ export default async function AnalyticsPage() {
               ))}
             </ul>
           )}
-          <Link href="/me/equipment/new" className="mt-3 inline-flex min-h-11 items-center font-semibold text-firuza-700 hover:underline">
+          <Link href="/me/equipment/new" className="mt-3 inline-flex min-h-11 items-center font-semibold text-leaf-700 hover:underline">
             {t('an.shortCta')} →
           </Link>
         </div>
         <div className="rounded-2xl border-t-4 border-stone-400 bg-white p-5 ring-1 ring-sand-200">
-          <h2 className="text-lg font-bold text-lapis-900"><Icon name="moon" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('an.idleTitle')}</h2>
+          <h2 className="text-lg font-bold text-forest-900"><Icon name="moon" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('an.idleTitle')}</h2>
           {a.idle.length === 0 ? (
             <p className="mt-2 text-sm text-stone-600">{t('an.idleNone')}</p>
           ) : (
@@ -161,7 +161,7 @@ export default async function AnalyticsPage() {
                     n: x.machines,
                     days: 30,
                   })}{' '}
-                  <Link href={`/equipment?type=${x.type}&district=${x.district}`} className="font-semibold text-firuza-700 underline">
+                  <Link href={`/equipment?type=${x.type}&district=${x.district}`} className="font-semibold text-leaf-700 underline">
                     {t('an.idleRent')}
                   </Link>
                 </li>
@@ -179,14 +179,14 @@ export default async function AnalyticsPage() {
           { v: a.totals.requests, l: t('an.totRequests') },
         ].map((x) => (
           <div key={x.l} className="rounded-2xl bg-white p-4 text-center ring-1 ring-sand-200">
-            <p className="text-3xl font-extrabold text-lapis-900 tabular-nums">{x.v}</p>
+            <p className="text-3xl font-extrabold text-forest-900 tabular-nums">{x.v}</p>
             <p className="text-sm text-stone-600">{x.l}</p>
           </div>
         ))}
       </section>
 
       <details className="rounded-2xl bg-white p-5 text-sm text-stone-700 ring-1 ring-sand-200">
-        <summary className="cursor-pointer font-semibold text-lapis-900">{t('an.methodTitle')}</summary>
+        <summary className="cursor-pointer font-semibold text-forest-900">{t('an.methodTitle')}</summary>
         <p className="mt-2 leading-relaxed">
           {fill(t('an.method'), {
             baseline: BASELINE_KM,

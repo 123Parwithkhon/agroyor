@@ -8,6 +8,7 @@ export type MyEquipment = {
   title: string;
   description: string;
   district: string;
+  locality: string;
   price: number;
   price_unit: PriceUnit;
   with_operator: boolean;
@@ -21,7 +22,7 @@ export type MyEquipment = {
   service_radius_km: number | null;
 };
 
-const COLS = `id::text AS id, type, title, description, district, price, price_unit,
+const COLS = `id::text AS id, type, title, description, district, locality, price, price_unit,
   with_operator, photos, active, hidden_by_admin, works, work_width_m, fuel_l_per_h, power_hp,
   service_radius_km`;
 

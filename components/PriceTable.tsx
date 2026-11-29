@@ -1,3 +1,4 @@
+import { productPhoto } from '@/lib/product-photos';
 import Link from 'next/link';
 import { Sparkline } from '@/components/prices/Sparkline';
 import { productUnitKey } from '@/lib/equipment';
@@ -17,7 +18,7 @@ function Trend({ price, prev, t }: { price: number; prev: number | null; t: T })
   }
   if (price < prev) {
     return (
-      <span className="text-firuza-700" title={t('prices.down')}>
+      <span className="text-leaf-700" title={t('prices.down')}>
         ▼<span className="sr-only">{t('prices.down')}</span>
       </span>
     );
@@ -47,7 +48,7 @@ export function PriceTable({ board, lang, t, trend, highlight }: Props) {
     <div className="overflow-hidden rounded-xl border border-sand-200 bg-white shadow-sm">
       <p className="flex flex-wrap justify-between gap-x-3 border-b border-sand-200 bg-sand-100 px-3 py-2 text-sm text-stone-700">
         <span>
-          {t('prices.date')}: <b className="text-lapis-900">{formatDate(board.date, lang)}</b>
+          {t('prices.date')}: <b className="text-forest-900">{formatDate(board.date, lang)}</b>
         </span>
         <span>{t('prices.currency')}</span>
       </p>
@@ -62,7 +63,7 @@ export function PriceTable({ board, lang, t, trend, highlight }: Props) {
                 {t('prices.product')}
               </th>
               {board.markets.map((m) => (
-                <th key={m.id} scope="col" className="px-2 py-2 text-right font-semibold text-lapis-900">
+                <th key={m.id} scope="col" className="px-2 py-2 text-right font-semibold text-forest-900">
                   {localizedName(m, lang)}
                 </th>
               ))}
@@ -72,14 +73,28 @@ export function PriceTable({ board, lang, t, trend, highlight }: Props) {
             {board.rows.map((row) => (
               <tr
                 key={row.product.id}
-                className={`border-t border-sand-100 ${highlight?.has(row.product.id) ? 'bg-zar-50' : 'bg-white odd:bg-sand-50'}`}
+                className={`border-t border-sand-100 ${highlight?.has(row.product.id) ? 'bg-wheat-50' : 'bg-white odd:bg-sand-50'}`}
               >
                 <th scope="row" className="sticky left-0 bg-inherit px-3 py-2.5 text-left font-semibold">
-                  <Link href={`/prices/${row.product.id}`} className="text-lapis-900 underline-offset-2 hover:underline">
+                  <span className="flex items-start gap-2.5">
+                  {productPhoto(row.product.name_en) && (
+                    // Маленькое фото продукта: узнать товар можно и не читая название
+                    // eslint-disable-next-line @next/next/no-img-element -- статичный файл 400 px, оптимизация не нужна
+                    <img
+                      src={productPhoto(row.product.name_en)?.src}
+                      alt=""
+                      width={44}
+                      height={44}
+                      loading="lazy"
+                      className="mt-0.5 size-11 shrink-0 rounded-lg object-cover ring-1 ring-sand-200"
+                    />
+                  )}
+                  <span>
+                  <Link href={`/prices/${row.product.id}`} className="text-forest-900 underline-offset-2 hover:underline">
                     {localizedName(row.product, lang)}
                   </Link>
                   {highlight?.has(row.product.id) && (
-                    <span className="ms-1.5 rounded-full bg-zar-300 px-1.5 py-0.5 align-middle text-[10px] font-bold text-lapis-900">
+                    <span className="ms-1.5 rounded-full bg-wheat-300 px-1.5 py-0.5 align-middle text-[10px] font-bold text-forest-900">
                       {t('season.badge')}
                     </span>
                   )}
@@ -90,6 +105,8 @@ export function PriceTable({ board, lang, t, trend, highlight }: Props) {
                         <Sparkline values={trend[row.product.id] ?? []} label={`${t('prc.week')}: ${localizedName(row.product, lang)}`} />
                       </Link>
                     )}
+                  </span>
+                  </span>
                   </span>
                 </th>
                 {board.markets.map((m) => {

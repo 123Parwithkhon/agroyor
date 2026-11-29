@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: t('app.tagline'),
     start_url: '/',
     display: 'standalone',
-    background_color: '#fcf8f0',
-    theme_color: '#1c3376',
+    background_color: '#fbf9f1',
+    theme_color: '#255629',
     lang: htmlLang(DEFAULT_LANG),
     // PNG 192/512 нужны Android, чтобы предложить «Установить приложение»
     icons: [

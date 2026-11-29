@@ -6,6 +6,8 @@ import { requireRole } from '@/lib/auth-guards';
 import { todayInDushanbe } from '@/lib/format';
 import { parsePrice, shiftDate } from '@/lib/prices-rules';
 import { listMarkets, listProducts, upsertPrices } from '@/lib/queries/prices-manage';
+import { db } from '@/lib/db';
+import { reporterMarketSchema } from '@/lib/validation';
 import type { FormState } from '@/lib/form-state';
 
 // dayKey: 'today' или 'yesterday'; любая другая дата невозможна
@@ -44,4 +46,33 @@ export async function savePricesAction(
   revalidatePath('/prices', 'layout');
   revalidatePath('/');
   redirect(`/reporter?market=${encodeURIComponent(marketId)}&d=${key}&saved=1`);
+}
+/**
+ * Репортёр добавляет базар своего кишлака или района, если его нет в списке.
+ * Одно название — для всех языков (перевод админ может поправить в «Рынки и продукты»).
+ */
+export async function addMarketAction(formData: FormData): Promise<void> {
+  await requireRole('reporter', '/reporter');
+  const parsed = reporterMarketSchema.safeParse({
+    name: String(formData.get('name') ?? ''),
+    district: String(formData.get('district') ?? ''),
+    locality: String(formData.get('locality') ?? ''),
+  });
+  if (!parsed.success) redirect('/reporter?add=error#add-market');
+  const { name, district, locality } = parsed.data;
+
+  const sql = db();
+  const [same] = await sql<{ id: string }[]>`
+    SELECT id::text AS id FROM markets
+    WHERE district = ${district} AND (lower(name_ru) = lower(${name}) OR lower(name_tj) = lower(${name}))
+    LIMIT 1`;
+  if (same) redirect(`/reporter?add=exists&market=${same.id}`);
+
+  const [row] = await sql<{ id: string }[]>`
+    INSERT INTO markets (name_tj, name_ru, name_en, district, locality, sort_order, active)
+    VALUES (${name}, ${name}, '', ${district}, ${locality}, 900, true)
+    RETURNING id::text AS id`;
+  revalidatePath('/reporter');
+  revalidatePath('/admin/prices');
+  redirect(`/reporter?market=${row!.id}`);
 }

@@ -5,7 +5,7 @@ import { EquipmentArt } from '@/components/EquipmentArt';
 import { ArrowLeftIcon, ChatIcon, PhoneIcon, PinIcon } from '@/components/icons';
 import { GirihStar, OrnateHeading } from '@/components/ornaments';
 import { Rating } from '@/components/Rating';
-import { districtName } from '@/lib/districts';
+import { districtName, regionName, regionOf } from '@/lib/districts';
 import { priceUnitKey, typeKey } from '@/lib/equipment';
 import { formatAmount, formatDate, formatMoney } from '@/lib/format';
 import { isWork, workKey } from '@/lib/works';
@@ -23,6 +23,11 @@ import { GroupOrders } from '@/components/booking/GroupOrders';
 import { getEquipment, getUserReviews } from '@/lib/queries/equipment';
 import { createBookingAction } from './actions';
 import Icon from '@/components/landing/Icon';
+import { WeatherAdvisor } from '@/components/booking/WeatherAdvisor';
+import { DISTRICT_CENTERS } from '@/lib/geo';
+import { weatherLabels } from '@/lib/weather-labels';
+import { workKindOf } from '@/lib/weather';
+import type { DistrictCode } from '@/lib/districts';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -54,6 +59,11 @@ export default async function EquipmentItemPage({ params }: Props) {
   const isOwner = user?.id === String(item.owner_id);
   const today = todayInDushanbe();
   const calendar = calendarLabels(today, lang);
+  // Погода по центру района техники (Open-Meteo, запрос из браузера)
+  const center = DISTRICT_CENTERS[item.district as DistrictCode];
+  const weather = center
+    ? { lat: center[0], lng: center[1], kind: workKindOf(item.type), place: districtName(item.district, lang), labels: weatherLabels(t) }
+    : undefined;
   const groups = item.price_unit === 'hectare' ? await getOpenGroups(item.id, user?.id ?? null) : [];
   const msgs = await authMessages();
   const photo = item.photos[0];
@@ -72,7 +82,7 @@ export default async function EquipmentItemPage({ params }: Props) {
 
   return (
     <article className="flex flex-col gap-5">
-      <Link href="/equipment" className="inline-flex min-h-11 items-center gap-1 self-start font-semibold text-firuza-700">
+      <Link href="/equipment" className="inline-flex min-h-11 items-center gap-1 self-start font-semibold text-leaf-700">
         <ArrowLeftIcon className="size-5" />
         {t('eq.back')}
       </Link>
@@ -107,19 +117,21 @@ export default async function EquipmentItemPage({ params }: Props) {
 
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-1.5 text-sm font-semibold">
-            <span className="rounded-full bg-lapis-50 px-2.5 py-0.5 text-lapis-800">{t(typeKey(item.type))}</span>
+            <span className="rounded-full bg-forest-50 px-2.5 py-0.5 text-forest-800">{t(typeKey(item.type))}</span>
             {item.with_operator && (
-              <span className="rounded-full bg-firuza-50 px-2.5 py-0.5 text-firuza-800">{t('eq.withOperator')}</span>
+              <span className="rounded-full bg-leaf-50 px-2.5 py-0.5 text-leaf-800">{t('eq.withOperator')}</span>
             )}
           </div>
-          <h1 className="text-2xl font-bold text-lapis-900">{item.title}</h1>
-          <p className="text-2xl font-bold text-firuza-800">
+          <h1 className="text-2xl font-bold text-forest-900">{item.title}</h1>
+          <p className="text-2xl font-bold text-leaf-800">
             {formatMoney(item.price, lang)}
             <span className="text-base font-medium text-stone-600"> / {t(priceUnitKey(item.price_unit))}</span>
           </p>
           <p className="flex flex-wrap items-center gap-x-1 text-stone-700">
             <PinIcon className="size-5 text-anor-600" />
             {districtName(item.district, lang)}
+            {item.locality ? `, ${item.locality}` : ''}
+            <span className="text-stone-500">· {regionName(regionOf(item.district) ?? '', lang)}</span>
             {item.service_radius_km && (
               <span className="text-stone-500">· {t('eq.radius')}: {item.service_radius_km}</span>
             )}
@@ -128,7 +140,7 @@ export default async function EquipmentItemPage({ params }: Props) {
             <ul className="flex flex-wrap gap-1.5" aria-label={t('eq.work')}>
               {works.map((w) => (
                 <li key={w}>
-                  <Link href={`/equipment?work=${w}`} className="inline-flex min-h-8 items-center rounded-full border border-firuza-600 px-2.5 text-sm text-firuza-800 hover:bg-firuza-50">
+                  <Link href={`/equipment?work=${w}`} className="inline-flex min-h-8 items-center rounded-full border border-leaf-600 px-2.5 text-sm text-leaf-800 hover:bg-leaf-50">
                     {t(workKey(w))}
                   </Link>
                 </li>
@@ -149,7 +161,7 @@ export default async function EquipmentItemPage({ params }: Props) {
           {/* Владелец и связь с ним */}
           <div className="rounded-xl border border-sand-200 bg-white p-4">
             <p className="text-sm text-stone-600">{t('eq.owner')}</p>
-            <p className="flex flex-wrap items-center gap-x-3 font-semibold text-lapis-900">
+            <p className="flex flex-wrap items-center gap-x-3 font-semibold text-forest-900">
               {item.owner_name}
               <Rating value={item.owner_rating} count={item.owner_reviews} label={t('eq.rating')} />
             </p>
@@ -157,7 +169,7 @@ export default async function EquipmentItemPage({ params }: Props) {
             <div className="mt-3 grid grid-cols-2 gap-2">
               <a
                 href={telLink(item.owner_phone)}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-firuza-700 px-3 font-semibold text-white hover:bg-firuza-800"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-leaf-700 px-3 font-semibold text-white hover:bg-leaf-800"
               >
                 <PhoneIcon className="size-5 shrink-0" />
                 {t('eq.call')}
@@ -166,7 +178,7 @@ export default async function EquipmentItemPage({ params }: Props) {
                 href={whatsappLink(item.owner_phone)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-firuza-700 px-3 font-semibold text-firuza-800 hover:bg-firuza-50"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-leaf-700 px-3 font-semibold text-leaf-800 hover:bg-leaf-50"
               >
                 <ChatIcon className="size-5 shrink-0" />
                 {t('eq.whatsapp')}
@@ -181,13 +193,13 @@ export default async function EquipmentItemPage({ params }: Props) {
       {works.includes('transport') && (
         <Link
           href={`/trips?eq=${item.id}&from=${item.district}`}
-          className="group flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-firuza-50 p-4 ring-1 ring-firuza-100 sm:p-5"
+          className="group flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-leaf-50 p-4 ring-1 ring-leaf-100 sm:p-5"
         >
           <span>
-            <span className="block text-lg font-bold text-lapis-900"><Icon name="truck" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('trips.cardTitle')}</span>
+            <span className="block text-lg font-bold text-forest-900"><Icon name="truck" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t('trips.cardTitle')}</span>
             <span className="block text-sm text-stone-700">{t('trips.cardText')}</span>
           </span>
-          <span className="inline-flex min-h-11 items-center rounded-xl bg-firuza-700 px-4 font-semibold text-white group-hover:bg-firuza-800">
+          <span className="inline-flex min-h-11 items-center rounded-xl bg-leaf-700 px-4 font-semibold text-white group-hover:bg-leaf-800">
             {t('trips.cardBtn')} →
           </span>
         </Link>
@@ -219,6 +231,7 @@ export default async function EquipmentItemPage({ params }: Props) {
             unit={item.price_unit}
             booked={booked}
             calendar={calendar}
+            weather={weather}
             labels={{
               start: t('bk.start'), end: t('bk.end'), comment: t('bk.comment'), submit: t('bk.submit'),
               calcTitle: t('calc.title'), total: t('calc.total'), busy: t('calc.busy'), note: t('calc.note'),
@@ -238,6 +251,11 @@ export default async function EquipmentItemPage({ params }: Props) {
                 today={today}
                 text={{ busy: t('bk.busy'), free: t('calc.free'), selected: t('calc.selected') }}
               />
+              {weather && (
+                <div className="mt-3 border-t border-sand-200 pt-3">
+                  <WeatherAdvisor {...weather} lang={lang} today={today} weekdays={calendar.weekdays} />
+                </div>
+              )}
             </div>
             <div className="flex items-center justify-center rounded-xl border border-sand-200 bg-white p-4">
               {isOwner ? (
@@ -245,7 +263,7 @@ export default async function EquipmentItemPage({ params }: Props) {
               ) : (
                 <Link
                   href={`/login?next=${encodeURIComponent(`/equipment/${item.id}`)}`}
-                  className="flex min-h-14 w-full items-center justify-center rounded-xl bg-firuza-700 px-4 text-center font-semibold text-white hover:bg-firuza-800"
+                  className="flex min-h-14 w-full items-center justify-center rounded-xl bg-leaf-700 px-4 text-center font-semibold text-white hover:bg-leaf-800"
                 >
                   {t('bk.loginToBook')}
                 </Link>
@@ -272,10 +290,10 @@ export default async function EquipmentItemPage({ params }: Props) {
             {reviews.map((r) => (
               <li key={r.id} className="rounded-xl border border-sand-200 bg-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-lapis-900">{r.author_name}</span>
+                  <span className="font-semibold text-forest-900">{r.author_name}</span>
                   <span className="flex items-center gap-0.5" aria-label={`${t('eq.rating')}: ${r.rating} / 5`}>
                     {Array.from({ length: 5 }, (_, i) => (
-                      <GirihStar key={i} className={`size-4 ${i < r.rating ? 'text-zar-500' : 'text-sand-200'}`} />
+                      <GirihStar key={i} className={`size-4 ${i < r.rating ? 'text-wheat-500' : 'text-sand-200'}`} />
                     ))}
                   </span>
                 </div>

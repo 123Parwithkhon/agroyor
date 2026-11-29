@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import type { EquipmentType } from '@/lib/equipment';
 import type { EquipmentListItem } from '@/lib/queries/equipment';
 import type { Work } from '@/lib/works';
+import { districtsOf, type RegionCode } from '@/lib/districts';
 
 // В демо-версии (GitHub Pages) нет ?page=2 — показываем всё одной страницей
 export const PAGE_SIZE = STATIC_DEMO ? 200 : 12;
@@ -13,10 +14,19 @@ export type CatalogFilters = {
   /** Вид работ: фермер ищет по задаче («вспашка»), а не по модели трактора */
   work?: Work;
   district?: string;
+  /** Регион целиком (если район не выбран) */
+  region?: RegionCode;
   operator: boolean;
   sort: 'new' | 'cheap';
   page: number;
 };
+
+/** Место: район — точно; только регион — все его города и районы. */
+function placeFilter(sql: ReturnType<typeof db>, f: { district?: string; region?: RegionCode }) {
+  if (f.district) return sql`AND e.district = ${f.district}`;
+  if (f.region) return sql`AND e.district = ANY(${districtsOf(f.region)})`;
+  return sql``;
+}
 
 // Каталог: только активные, не скрытые админом объявления незаблокированных владельцев
 export async function searchEquipment(f: CatalogFilters): Promise<{ items: EquipmentListItem[]; total: number }> {
@@ -24,7 +34,7 @@ export async function searchEquipment(f: CatalogFilters): Promise<{ items: Equip
   const where = sql`e.active AND NOT e.hidden_by_admin AND NOT u.blocked
     ${f.type ? sql`AND e.type = ${f.type}` : sql``}
     ${f.work ? sql`AND ${f.work} = ANY(e.works)` : sql``}
-    ${f.district ? sql`AND e.district = ${f.district}` : sql``}
+    ${placeFilter(sql, f)}
     ${f.operator ? sql`AND e.with_operator` : sql``}`;
   const order = f.sort === 'cheap' ? sql`e.price ASC, e.created_at DESC, e.id DESC` : sql`e.created_at DESC, e.id DESC`;
 
@@ -32,7 +42,7 @@ export async function searchEquipment(f: CatalogFilters): Promise<{ items: Equip
     SELECT count(*)::int AS n FROM equipment e JOIN users u ON u.id = e.owner_id WHERE ${where}
   `;
   const items = await sql<EquipmentListItem[]>`
-    SELECT e.id, e.type, e.title, e.district, e.price, e.price_unit, e.with_operator, e.photos,
+    SELECT e.id, e.type, e.title, e.district, e.locality, e.price, e.price_unit, e.with_operator, e.photos,
            u.name AS owner_name, r.avg AS owner_rating, coalesce(r.count, 0) AS owner_reviews
     FROM equipment e
     JOIN users u ON u.id = e.owner_id
@@ -66,7 +76,7 @@ export async function searchEquipmentForMap(f: Omit<CatalogFilters, 'sort' | 'pa
     WHERE e.active AND NOT e.hidden_by_admin AND NOT u.blocked
       ${f.type ? sql`AND e.type = ${f.type}` : sql``}
       ${f.work ? sql`AND ${f.work} = ANY(e.works)` : sql``}
-      ${f.district ? sql`AND e.district = ${f.district}` : sql``}
+      ${placeFilter(sql, f)}
       ${f.operator ? sql`AND e.with_operator` : sql``}
     ORDER BY e.created_at DESC
     LIMIT 300

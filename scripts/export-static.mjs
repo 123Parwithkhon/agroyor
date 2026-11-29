@@ -9,7 +9,7 @@
 //  - копирует .next/static и public/, добавляет 404.html и .nojekyll.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { DISTRICTS } from '../lib/districts.ts';
+import { DISTRICTS, REGIONS } from '../lib/districts.ts';
 import { EQUIPMENT_TYPES } from '../lib/equipment.ts';
 import { CROPS, STAGES } from '../lib/matcher.ts';
 import { ASSET_RE, queryDir, STATIC_AREAS } from '../lib/static-demo.ts';
@@ -60,7 +60,7 @@ const key = (p) => p.rest + (p.query ? `|${p.query}` : '');
 // ---------- переписывание HTML ----------
 
 const ESC = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const PUBLIC_RE = new RegExp(`(["'(\\s=])/(demo-photos|fonts|icons|uploads)/`, 'g');
+const PUBLIC_RE = new RegExp(`(["'(\\s=])/(demo-photos|products|fonts|icons|uploads)/`, 'g');
 
 function rewriteHtml(html, page, prefix) {
   // 1. Пути к файлам из public/ (и в атрибутах, и в данных React) — с префиксом /agroyor
@@ -99,11 +99,15 @@ function links(html) {
 function seeds() {
   const list = ['/', '/equipment', '/equipment?view=map', '/prices', '/requests', '/trips', '/analytics',
     '/equipment/match', '/login', '/register', '/api/prices.xlsx', '/api/prices.csv'];
-  // Форма поиска на главной: вид техники × район
+  // Формы поиска (главная и каталог): вид техники × (весь регион или город/район).
+  // Форма отправляет region и district вместе — так же складываем и адрес
+  const places = [
+    { region: '', district: '' },
+    ...REGIONS.map((r) => ({ region: r.code, district: '' })),
+    ...DISTRICTS.map((d) => ({ region: d.region, district: d.code })),
+  ];
   for (const type of ['', ...EQUIPMENT_TYPES]) {
-    for (const d of ['', ...DISTRICTS.map((x) => x.code)]) {
-      list.push(`/equipment?${new URLSearchParams({ type, district: d })}`);
-    }
+    for (const p of places) list.push(`/equipment?${new URLSearchParams({ type, ...p })}`);
   }
   // «Подбор комплекса»: культура × этап × площадь × район
   for (const crop of CROPS) for (const stage of STAGES) for (const area of STATIC_AREAS) {
@@ -194,7 +198,7 @@ async function copyAssets() {
   // url(/fonts/...) в CSS — тоже с префиксом
   for (const file of walk(path.join(OUT, '_next/static')).filter((f) => f.endsWith('.css'))) {
     const css = readFileSync(file, 'utf8');
-    const fixed = css.replace(/url\((["']?)\/(fonts|icons|demo-photos)\//g, `url($1${BASE}/$2/`);
+    const fixed = css.replace(/url\((["']?)\/(fonts|icons|demo-photos|products)\//g, `url($1${BASE}/$2/`);
     if (fixed !== css) writeFileSync(file, fixed);
   }
   // Иконка, манифест и robots.txt — служебные маршруты Next

@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { UserIcon } from '@/components/icons';
+import { LogoutIcon, UserIcon } from '@/components/icons';
+import { logoutAction } from '@/app/actions/auth';
 import { LangSwitch } from '@/components/LangSwitch';
 import { NavLinks } from '@/components/NavLinks';
 import { GirihStar, OrnamentStrip } from '@/components/ornaments';
@@ -17,10 +18,10 @@ type Props = {
 /** Шапка цвета лазурита с полосой-орнаментом атласа снизу. */
 export function Header({ lang, t, userName, badge }: Props) {
   return (
-    <header className="on-dark bg-lapis-800 text-white">
+    <header className="on-dark bg-forest-800 text-white">
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-2">
         <Link href="/" className="mr-auto flex min-h-11 items-center gap-2 text-xl font-bold tracking-wide">
-          <GirihStar className="size-7 text-zar-400" />
+          <GirihStar className="size-7 text-wheat-400" />
           {t('app.name')}
         </Link>
         <LangSwitch lang={lang} t={t} />
@@ -33,10 +34,24 @@ export function Header({ lang, t, userName, badge }: Props) {
           <span className="truncate">{userName ?? t('nav.login')}</span>
           {badge > 0 && <Badge count={badge} />}
         </Link>
+        {/* После входа — «Выйти» (на телефоне только значок, подпись — для экранных дикторов) */}
+        {userName && (
+          <form action={logoutAction}>
+            <button
+              type="submit"
+              aria-label={t('nav.logout')}
+              title={t('nav.logout')}
+              className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border border-white/20 px-2 font-medium text-white hover:bg-white/10"
+            >
+              <LogoutIcon className="size-5" />
+              <span className="hidden sm:inline">{t('nav.logout')}</span>
+            </button>
+          </form>
+        )}
       </div>
       {/* Верхнее меню — с 640px; на телефоне его заменяет BottomNav */}
-      <nav aria-label={t('nav.main')} className="mx-auto hidden max-w-5xl grid-cols-2 gap-2 px-4 pb-3 sm:grid">
-        <NavLinks equipmentLabel={t('nav.equipment')} pricesLabel={t('nav.prices')} />
+      <nav aria-label={t('nav.main')} className="mx-auto hidden max-w-5xl grid-cols-3 gap-2 px-4 pb-3 sm:grid">
+        <NavLinks equipmentLabel={t('nav.equipment')} pricesLabel={t('nav.prices')} schoolLabel={t('nav.school')} />
       </nav>
       <OrnamentStrip />
     </header>

@@ -44,10 +44,10 @@ export default function SeasonCalendar({ seasons, current, labels }: Props) {
               aria-controls="season-panel"
               onClick={() => setSelected(x.id)}
               className={`relative flex min-h-20 flex-col items-start justify-center gap-0.5 px-3 py-2 text-left transition ${
-                active ? 'bg-lapis-900 text-white' : 'bg-white text-lapis-900 hover:bg-sand-50'
+                active ? 'bg-forest-900 text-white' : 'bg-white text-forest-900 hover:bg-sand-50'
               }`}
             >
-              <span className={`text-xs font-semibold uppercase tracking-wide ${active ? 'text-zar-300' : 'text-stone-500'}`}>
+              <span className={`text-xs font-semibold uppercase tracking-wide ${active ? 'text-wheat-300' : 'text-stone-500'}`}>
                 {x.months}
               </span>
               <span className="text-sm font-bold leading-tight">{x.title}</span>
@@ -63,9 +63,9 @@ export default function SeasonCalendar({ seasons, current, labels }: Props) {
       </div>
       <div id="season-panel" role="tabpanel" className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div>
-          <p className="text-lg font-bold text-lapis-900">{s.title}</p>
+          <p className="text-lg font-bold text-forest-900">{s.title}</p>
           <p className="mt-1 leading-relaxed text-stone-700">{s.tasks}</p>
-          <Link href="/equipment/match" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-firuza-700 hover:underline">
+          <Link href="/equipment/match" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-leaf-700 hover:underline">
             <Icon name="sparkles" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{labels.match} →
           </Link>
         </div>
@@ -77,7 +77,7 @@ export default function SeasonCalendar({ seasons, current, labels }: Props) {
                 <li key={x.key}>
                   <Link
                     href={`/equipment?type=${x.key}`}
-                    className="inline-flex min-h-9 items-center rounded-full bg-zar-50 px-3 text-sm font-semibold text-lapis-900 ring-1 ring-zar-300 hover:bg-lapis-900 hover:text-zar-300"
+                    className="inline-flex min-h-9 items-center rounded-full bg-wheat-50 px-3 text-sm font-semibold text-forest-900 ring-1 ring-wheat-300 hover:bg-forest-900 hover:text-wheat-300"
                   >
                     {x.label}
                   </Link>
@@ -93,14 +93,14 @@ export default function SeasonCalendar({ seasons, current, labels }: Props) {
                   <li key={p.id}>
                     <Link
                       href={`/prices?season=${s.id}`}
-                      className="inline-flex min-h-9 items-center rounded-full bg-firuza-50 px-3 text-sm font-semibold text-firuza-800 ring-1 ring-firuza-100 hover:bg-firuza-700 hover:text-white"
+                      className="inline-flex min-h-9 items-center rounded-full bg-leaf-50 px-3 text-sm font-semibold text-leaf-800 ring-1 ring-leaf-100 hover:bg-leaf-700 hover:text-white"
                     >
                       {p.name}
                     </Link>
                   </li>
                 ))}
               </ul>
-              <Link href={`/prices?season=${s.id}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-firuza-700 hover:underline">
+              <Link href={`/prices?season=${s.id}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-leaf-700 hover:underline">
                 {labels.openPrices} →
               </Link>
             </div>

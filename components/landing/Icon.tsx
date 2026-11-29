@@ -154,6 +154,19 @@ const SHAPES = {
       <path d="M4 14V7h6l2 5h6a2 2 0 0 1 2 2v2M10 17h6M14 12V8" />
     </>
   ),
+  drop: <path d="M12 3c3.5 4.2 6 7.6 6 10.5a6 6 0 0 1-12 0C6 10.6 8.5 7.2 12 3z" />,
+  book: (
+    <>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+      <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7h8M8 11h6" />
+    </>
+  ),
+  award: (
+    <>
+      <circle cx="12" cy="9" r="6" />
+      <path d="m8.5 14 -1.5 7 5-3 5 3-1.5-7" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof SHAPES;

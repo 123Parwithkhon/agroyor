@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import { requireRole } from '@/lib/auth-guards';
 import { hashPassword } from '@/lib/password';
 import type { ResetState } from '@/lib/form-state';
+import { logAdmin } from '@/lib/admin-log';
 
 const isId = (v: string) => /^\d{1,9}$/.test(v);
 
@@ -24,7 +25,8 @@ export async function toggleRoleAction(formData: FormData): Promise<void> {
     END
     WHERE id = ${userId}
   `;
-  revalidatePath('/admin');
+  await logAdmin(admin.id, 'role', `#${userId} ${role}`);
+  revalidatePath('/admin', 'layout');
 }
 
 // Блокировка и разблокировка. Админ не может заблокировать себя.
@@ -34,7 +36,8 @@ export async function toggleBlockAction(formData: FormData): Promise<void> {
   if (!isId(userId) || userId === admin.id) return;
 
   await db()`UPDATE users SET blocked = NOT blocked WHERE id = ${userId}`;
-  revalidatePath('/admin');
+  await logAdmin(admin.id, 'block', `#${userId}`);
+  revalidatePath('/admin', 'layout');
 }
 
 // Алфавит без похожих символов (l, i, o, 0, 1), чтобы пароль легко диктовать
@@ -56,5 +59,6 @@ export async function resetPasswordAction(userId: string): Promise<ResetState> {
   const hash = await hashPassword(temp);
   const rows = await db()`UPDATE users SET password_hash = ${hash} WHERE id = ${userId} RETURNING id`;
   if (rows.length === 0) return { error: true };
+  await logAdmin(admin.id, 'reset', `#${userId}`);
   return { password: temp };
 }

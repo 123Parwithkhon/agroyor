@@ -23,11 +23,11 @@ export function RequestCard({ r, lang, t, options, respond, isNew }: Props) {
   return (
     <li className="rounded-2xl border-s-4 border-anor-600 bg-white p-4 shadow-sm ring-1 ring-sand-200">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-lg font-bold text-lapis-900">
+        <p className="text-lg font-bold text-forest-900">
           <Icon name="megaphone" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{t(typeKey(r.type))} · {num(r.area_ha, lang)} {t('demand.ha')}
           {isNew && <span className="ms-2 rounded-full bg-anor-600 px-2 py-0.5 align-middle text-xs text-white">{t('demand.new')}</span>}
         </p>
-        <p className="rounded-full bg-sand-100 px-3 py-1 text-sm font-semibold text-lapis-800">{formatDate(r.need_date, lang)}</p>
+        <p className="rounded-full bg-sand-100 px-3 py-1 text-sm font-semibold text-forest-800">{formatDate(r.need_date, lang)}</p>
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-700">
         <span className="inline-flex items-center gap-1">
@@ -45,12 +45,12 @@ export function RequestCard({ r, lang, t, options, respond, isNew }: Props) {
         <div className="mt-3 flex flex-wrap gap-2">
           {options.map(({ equipment: e, responded }) =>
             responded ? (
-              <span key={e.id} className="inline-flex min-h-11 items-center rounded-xl bg-firuza-50 px-3 text-sm font-semibold text-firuza-800">
+              <span key={e.id} className="inline-flex min-h-11 items-center rounded-xl bg-leaf-50 px-3 text-sm font-semibold text-leaf-800">
                 <Icon name="check" className="inline-block size-[1.1em] shrink-0 align-[-0.15em] me-1.5" />{fill(t('demand.responded'), { title: e.title })}
               </span>
             ) : (
               <form key={e.id} action={respond(e.id)}>
-                <button type="submit" className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-firuza-700 px-3 text-sm font-semibold text-white hover:bg-firuza-800">
+                <button type="submit" className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-leaf-700 px-3 text-sm font-semibold text-white hover:bg-leaf-800">
                   {fill(t('demand.respond'), { title: e.title })}
                   <span className="font-normal opacity-90">· {formatMoney(e.price, lang)}/{t(priceUnitKey(e.price_unit))}</span>
                 </button>

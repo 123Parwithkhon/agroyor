@@ -1,10 +1,10 @@
-// Координаты для карты Согда. У объявлений нет точного адреса — только район,
+// Координаты для карты Таджикистана. У объявлений нет точного адреса — только район,
 // поэтому техника ставится у центра района (приблизительно) с небольшим разбросом.
 import type { DistrictCode } from '@/lib/districts';
 
 export type LatLng = [number, number];
 
-/** Примерные центры городов и районов Согдийской области (широта, долгота). */
+/** Примерные центры городов и районов (широта, долгота) — по районному центру, точность ~5–10 км. */
 export const DISTRICT_CENTERS: Record<DistrictCode, LatLng> = {
   khujand: [40.283, 69.622],
   buston: [40.226, 69.695],
@@ -25,6 +25,57 @@ export const DISTRICT_CENTERS: Record<DistrictCode, LatLng> = {
   mastchoh: [40.25, 69.18],
   spitamen: [40.15, 69.37],
   shahriston: [39.77, 68.82],
+  // Хатлон
+  bokhtar: [37.836, 68.78],
+  kulob: [37.914, 69.784],
+  levakant: [37.86, 68.92],
+  norak: [38.389, 69.32],
+  'a-jomi': [37.93, 68.9],
+  baljuvon: [38.31, 69.66],
+  vakhsh: [37.71, 68.83],
+  vose: [37.8, 69.65],
+  danghara: [38.1, 69.33],
+  jayhun: [37.25, 68.62],
+  'j-balkhi': [37.59, 68.66],
+  dusti: [37.35, 68.67],
+  qubodiyon: [37.35, 68.17],
+  kushoniyon: [37.8, 68.66],
+  muminobod: [38.1, 70.03],
+  'n-khusrav': [37.15, 68.25],
+  panj: [37.24, 69.1],
+  temurmalik: [38.02, 69.6],
+  farkhor: [37.49, 69.4],
+  hamadoni: [37.65, 69.65],
+  khovaling: [38.34, 69.97],
+  khuroson: [38.04, 68.66],
+  shahrituz: [37.26, 68.14],
+  'sh-shohin': [37.84, 70.04],
+  yovon: [38.31, 69.04],
+  // Районы республиканского подчинения
+  vahdat: [38.556, 69.01],
+  hisor: [38.526, 68.55],
+  roghun: [38.69, 69.77],
+  tursunzoda: [38.51, 68.23],
+  varzob: [38.76, 68.82],
+  lakhsh: [39.21, 70.86],
+  nurobod: [38.68, 70.37],
+  rasht: [39.04, 70.38],
+  rudaki: [38.47, 68.8],
+  sangvor: [38.69, 70.48],
+  tojikobod: [39.1, 70.85],
+  fayzobod: [38.55, 69.32],
+  shahrinav: [38.57, 68.33],
+  // Душанбе
+  dushanbe: [38.56, 68.79],
+  // ГБАО
+  khorugh: [37.49, 71.55],
+  vanj: [38.37, 71.45],
+  darvoz: [38.46, 70.88],
+  ishkoshim: [36.73, 71.61],
+  murghob: [38.17, 73.96],
+  roshtqala: [37.26, 71.82],
+  rushon: [37.95, 71.55],
+  shughnon: [37.53, 71.53],
 };
 
 /** Рынки по названию города (из БД: name_tj / name_ru / name_en). */
@@ -34,9 +85,12 @@ const MARKET_POINTS: { names: string[]; at: LatLng }[] = [
   { names: ['исфара', 'isfara'], at: [40.124, 70.625] },
 ];
 
-export function marketPoint(names: (string | null)[]): LatLng | null {
+export function marketPoint(names: (string | null)[], district?: string | null): LatLng | null {
   const lower = names.filter(Boolean).map((n) => String(n).toLowerCase());
-  return MARKET_POINTS.find((m) => m.names.some((n) => lower.some((l) => l.includes(n))))?.at ?? null;
+  const known = MARKET_POINTS.find((m) => m.names.some((n) => lower.some((l) => l.includes(n))))?.at;
+  if (known) return known;
+  // Остальные рынки (районные, кишлачные) — у центра своего района
+  return (district && DISTRICT_CENTERS[district as DistrictCode]) || null;
 }
 
 /**

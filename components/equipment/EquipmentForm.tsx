@@ -1,6 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
+import { RegionDistrictSelect } from '@/components/RegionDistrictSelect';
+import type { PlaceOptions } from '@/lib/districts';
 import type { FormState } from '@/lib/form-state';
 import PhotoUploader from './PhotoUploader';
 
@@ -11,13 +13,15 @@ type Props = {
   msgs: Record<string, string>;
   types: Option[];
   units: Option[];
-  districts: Option[];
+  places: PlaceOptions;
+  placeLabels: React.ComponentProps<typeof RegionDistrictSelect>['labels'];
   works: Option[];
   initial?: {
     type: string;
     title: string;
     description: string;
     district: string;
+    locality: string;
     price: number;
     priceUnit: string;
     withOperator: boolean;
@@ -40,7 +44,8 @@ type Props = {
     type: string;
     title: string;
     description: string;
-    district: string;
+    locality: string;
+    localityHint: string;
     price: string;
     priceUnit: string;
     withOperator: string;
@@ -71,7 +76,7 @@ function Select({
   );
 }
 
-export default function EquipmentForm({ action, msgs, types, units, districts, works, initial, labels }: Props) {
+export default function EquipmentForm({ action, msgs, types, units, places, placeLabels, works, initial, labels }: Props) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, null);
   const m = (key?: string) => (key ? (msgs[key] ?? msgs['err.generic']) : undefined);
   const f = state?.fields;
@@ -117,7 +122,21 @@ export default function EquipmentForm({ action, msgs, types, units, districts, w
         />
         {f?.description && <p role="alert" className="text-sm text-anor-700">{m(f.description)}</p>}
       </div>
-      <Select id="district" label={labels.district} options={districts} value={v('district', initial?.district)} error={m(f?.district)} />
+      <RegionDistrictSelect
+        options={places}
+        labels={placeLabels}
+        defaultDistrict={v('district', initial?.district) || undefined}
+        required
+        idPrefix="eq"
+        selectClassName={control}
+        error={m(f?.district)}
+      />
+      <div className="space-y-1">
+        <label htmlFor="f-locality" className="block text-sm font-medium">{labels.locality}</label>
+        <input id="f-locality" name="locality" maxLength={100} defaultValue={v('locality', initial?.locality)} className={control} aria-describedby="f-locality-hint" />
+        <p id="f-locality-hint" className="text-sm text-stone-600">{labels.localityHint}</p>
+        {f?.locality && <p role="alert" className="text-sm text-anor-700">{m(f.locality)}</p>}
+      </div>
       <div className="space-y-1">
         <label htmlFor="f-price" className="block text-sm font-medium">{labels.price}</label>
         <input
@@ -176,7 +195,7 @@ export default function EquipmentForm({ action, msgs, types, units, districts, w
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 w-full rounded-lg bg-firuza-700 px-4 font-semibold text-white disabled:opacity-60"
+        className="min-h-11 w-full rounded-lg bg-leaf-700 px-4 font-semibold text-white disabled:opacity-60"
       >
         {labels.save}
       </button>

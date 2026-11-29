@@ -31,7 +31,7 @@ export default function ResetPassword({ action, labels }: Props) {
         <p role="alert" className="mt-2 text-sm text-anor-700">{labels.error}</p>
       )}
       {state?.password && (
-        <div role="status" className="mt-2 rounded-lg bg-firuza-50 p-3">
+        <div role="status" className="mt-2 rounded-lg bg-leaf-50 p-3">
           <p className="text-sm">{labels.result}</p>
           <p className="mt-1 select-all font-mono text-xl font-bold tracking-wider">{state.password}</p>
           <p className="mt-1 text-sm text-stone-600">{labels.hint}</p>

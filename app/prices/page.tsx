@@ -1,3 +1,4 @@
+import { DateField } from '@/components/DateField';
 import Link from 'next/link';
 import { DownloadIcon } from '@/components/icons';
 import { OrnateHeading } from '@/components/ornaments';
@@ -12,6 +13,9 @@ import { isIsoDate } from '@/lib/prices-rules';
 import { isSeason, isSeasonalProduct, seasonOf, seasonTitleKey, SEASONS } from '@/lib/season';
 import { getCheapestTransportPerDay, getPriceBoard, getWeekTrend } from '@/lib/queries/prices';
 import { getUserDistrict } from '@/lib/queries/user';
+import { placeOptions } from '@/lib/districts';
+import { marketPoint } from '@/lib/geo';
+import { ProductPhotoCredits } from '@/components/prices/ProductPhotoCredits';
 
 export const generateMetadata = () => pageMetadata('prc.pageTitle');
 
@@ -48,13 +52,13 @@ export default async function PricesPage({ searchParams }: Props) {
         <div className="flex flex-wrap gap-2">
           <a
             href={`/api/prices.xlsx?from=${board.date ?? date}&to=${board.date ?? date}`}
-            className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-stone-300 bg-white px-3 font-medium text-firuza-800"
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-stone-300 bg-white px-3 font-medium text-leaf-800"
           >
             <DownloadIcon className="size-5" />
             {t('prc.xlsx')}
           </a>
-          {user?.roles.includes('reporter') && (
-            <Link href="/reporter" className="inline-flex min-h-11 items-center rounded-lg bg-firuza-700 px-3 font-semibold text-white">
+          {(user?.roles.includes('reporter') || user?.roles.includes('admin')) && (
+            <Link href="/reporter" className="inline-flex min-h-11 items-center rounded-lg bg-leaf-700 px-3 font-semibold text-white">
               {t('prc.reporterLink')}
             </Link>
           )}
@@ -64,16 +68,16 @@ export default async function PricesPage({ searchParams }: Props) {
       <form className="flex flex-wrap items-end gap-2" role="search">
         <div className="space-y-1">
           <label htmlFor="p-date" className="block text-sm font-medium">{t('prc.date')}</label>
-          <input
+          <DateField
             id="p-date"
-            type="date"
             name="date"
             max={today}
             defaultValue={date}
-            className="min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base"
+            lang={lang}
+            className="min-h-11 min-w-48 rounded-lg border border-stone-300 bg-white px-3 text-base"
           />
         </div>
-        <button type="submit" className="min-h-11 rounded-lg bg-firuza-700 px-4 font-semibold text-white hover:bg-firuza-800">
+        <button type="submit" className="min-h-11 rounded-lg bg-leaf-700 px-4 font-semibold text-white hover:bg-leaf-800">
           {t('prc.show')}
         </button>
       </form>
@@ -84,12 +88,12 @@ export default async function PricesPage({ searchParams }: Props) {
       <div>
         {seasonal.size > 0 && (
           <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-            <span className="rounded-full bg-zar-300 px-2 py-0.5 text-xs font-bold text-lapis-900">{t('season.badge')}</span>
+            <span className="rounded-full bg-wheat-300 px-2 py-0.5 text-xs font-bold text-forest-900">{t('season.badge')}</span>
             <span className="text-stone-700">{t('season.pricesHint')}: <b>{t(seasonTitleKey(season))}</b></span>
             <span className="flex flex-wrap gap-1">
               {SEASONS.filter((s) => s !== season).map((s) => (
                 <Link key={s} href={`/prices?season=${s}${sp.date ? `&date=${sp.date}` : ''}`}
-                  className="rounded-full px-2 py-0.5 text-xs text-firuza-700 ring-1 ring-sand-300 hover:bg-firuza-50">
+                  className="rounded-full px-2 py-0.5 text-xs text-leaf-700 ring-1 ring-sand-300 hover:bg-leaf-50">
                   {t(seasonTitleKey(s))}
                 </Link>
               ))}
@@ -106,7 +110,9 @@ export default async function PricesPage({ searchParams }: Props) {
         <MarginCalculator
           lang={lang}
           products={board.rows.map((r) => ({ id: r.product.id, name: localizedName(r.product, lang) }))}
-          markets={board.markets.map((m) => ({ id: m.id, name: localizedName(m, lang) }))}
+          markets={board.markets.map((m) => ({ id: m.id, name: localizedName(m, lang), at: marketPoint([m.name_tj, m.name_ru, m.name_en], m.district) }))}
+          places={placeOptions(lang)}
+          defaultFrom={district ?? 'isfara'}
           prices={priceMap}
           defaultRent={rent}
           transportHref={transportHref}
@@ -116,10 +122,11 @@ export default async function PricesPage({ searchParams }: Props) {
             revenue: t('margin.revenue'), transport: t('margin.transport'), net: t('margin.net'), gain: t('margin.gain'),
             homeTag: t('margin.homeTag'), best: t('margin.best'), bestText: t('margin.bestText'),
             stayHome: t('margin.stayHome'), findTrailer: t('margin.findTrailer'), noPrice: t('margin.noPrice'),
-            enterQty: t('margin.enterQty'),
+            enterQty: t('margin.enterQty'), km: t('margin.km'), fuelNote: t('margin.fuelNote'),
           }}
         />
       )}
+      <ProductPhotoCredits title={t('prc.photoCredits')} />
     </div>
   );
 }

@@ -32,58 +32,65 @@
 }
 
 /*
- * Палитра в духе Центральной Азии (Самарканд, Бухара, Истаравшан, сюзане и атлас):
- *  lapis  — ляджувард (лазурит): шапка, подвал, заголовки;
- *  firuza — фирӯза (бирюза куполов): основные кнопки и ссылки;
- *  zar    — зар (золото): акценты, активные элементы на тёмном;
- *  anor   — анор (гранат): мелкие орнаментальные детали, фокус;
- *  sand   — тёплый кремовый фон, как старая бумага.
- * Контраст текста проверен: белый на lapis-800 ≈ 10:1, белый на firuza-700 ≈ 5,5:1.
+ * Палитра «Поле и солнце»: природа и дехканский труд, светло и с надеждой.
+ *  forest — тёмная зелень сада: шапка, подвал, заголовки;
+ *  leaf   — свежая зелень всходов: основные кнопки и ссылки;
+ *  wheat  — спелая пшеница и солнце: акценты, активные элементы на тёмном;
+ *  sky    — небо над полями: фон первого экрана, информационные плашки;
+ *  anor   — анор (гранат): мелкие детали, фокус, ошибки;
+ *  sand   — тёплый кремовый фон.
+ * Контраст: белый на forest-800 ≈ 8,6:1, белый на leaf-700 ≈ 5:1, wheat-700 на белом ≈ 6:1.
  */
 @theme {
   --font-sans: 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
 
-  --color-lapis-50: #eef2fb;
-  --color-lapis-100: #dbe3f6;
-  --color-lapis-200: #b9c7ec;
-  --color-lapis-700: #23408e;
-  --color-lapis-800: #1c3376;
-  --color-lapis-900: #152657;
+  --color-forest-50: #eff6ea;
+  --color-forest-100: #dbecd0;
+  --color-forest-200: #b9d9a6;
+  --color-forest-700: #2f6b33;
+  --color-forest-800: #255629;
+  --color-forest-900: #1b401f;
 
-  --color-firuza-50: #ecfbf8;
-  --color-firuza-100: #cff3ec;
-  --color-firuza-600: #0d8b7d;
-  --color-firuza-700: #0b7266;
-  --color-firuza-800: #0a5c53;
+  --color-leaf-50: #eff9e9;
+  --color-leaf-100: #d6f0c7;
+  --color-leaf-600: #3c9a2e;
+  --color-leaf-700: #2e7d23;
+  --color-leaf-800: #23631b;
 
-  --color-zar-50: #fdf6e7;
-  --color-zar-300: #f0cd7e;
-  --color-zar-400: #e9b44c;
-  --color-zar-500: #d4962a;
-  --color-zar-700: #8f5409;
+  --color-wheat-50: #fdf8e7;
+  --color-wheat-300: #f6d67c;
+  --color-wheat-400: #efbe3a;
+  --color-wheat-500: #d9a11a;
+  --color-wheat-700: #8a5c05;
+
+  --color-sky-50: #eef8fd;
+  --color-sky-100: #d6eefa;
+  --color-sky-300: #8ccfee;
+  --color-sky-500: #2f9bd0;
+  --color-sky-700: #1c6d98;
 
   --color-anor-50: #fdf0f3;
   --color-anor-600: #b0183f;
   --color-anor-700: #9a1438;
 
-  --color-sand-50: #fcf8f0;
-  --color-sand-100: #f6eedd;
-  --color-sand-200: #ead9b8;
-  --color-sand-300: #dcc395;
+  --color-sand-50: #fbf9f1;
+  --color-sand-100: #f4efdc;
+  --color-sand-200: #e6dcbc;
+  --color-sand-300: #d6c596;
 }
 
-/* Полоса-орнамент в духе атласа/адраса: золотые и бирюзовые ромбы с гранатовыми точками */
+/* Полоса-орнамент в духе атласа/адраса: пшеничные и зелёные ромбы с гранатовыми точками */
 .ornament-strip {
   height: 10px;
-  background-color: var(--color-lapis-900);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 5L6 0l6 5-6 5z' fill='%23e9b44c'/%3E%3Cpath d='M12 5l6-5 6 5-6 5z' fill='%230d8b7d'/%3E%3Ccircle cx='12' cy='5' r='1.6' fill='%23b0183f'/%3E%3Ccircle cx='0' cy='5' r='1.6' fill='%23b0183f'/%3E%3Ccircle cx='24' cy='5' r='1.6' fill='%23b0183f'/%3E%3C/svg%3E");
+  background-color: var(--color-forest-900);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 5L6 0l6 5-6 5z' fill='%23efbe3a'/%3E%3Cpath d='M12 5l6-5 6 5-6 5z' fill='%233c9a2e'/%3E%3Ccircle cx='12' cy='5' r='1.6' fill='%23b0183f'/%3E%3Ccircle cx='0' cy='5' r='1.6' fill='%23b0183f'/%3E%3Ccircle cx='24' cy='5' r='1.6' fill='%23b0183f'/%3E%3C/svg%3E");
   background-repeat: repeat-x;
   background-position: center;
 }
 
 .ornament-strip-thin {
   height: 6px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3L4 0l4 3-4 3z' fill='%23e9b44c'/%3E%3Cpath d='M8 3l4-3 4 3-4 3z' fill='%230d8b7d'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3L4 0l4 3-4 3z' fill='%23efbe3a'/%3E%3Cpath d='M8 3l4-3 4 3-4 3z' fill='%233c9a2e'/%3E%3C/svg%3E");
   background-repeat: repeat-x;
 }
 
@@ -132,42 +139,42 @@
   }
 }
 
-/* Небо на рассвете: глубокий лазурит сверху, тёплое свечение солнца у горизонта справа,
-   бирюзовый отсвет слева. Без узоров — текст на нём читается чисто. */
+/* Небо ясным днём: голубое сверху, светлое и тёплое к горизонту — тёмный текст читается чисто */
 .hero-sky {
-  background:
-    radial-gradient(60% 55% at 64% 100%, rgb(233 180 76 / 0.28), transparent 70%),
-    radial-gradient(45% 60% at 0% 0%, rgb(13 139 125 / 0.3), transparent 70%),
-    linear-gradient(180deg, #0d1a40 0%, #152657 55%, #23408e 100%);
+  background: linear-gradient(180deg, #6fbfe9 0%, #a9dcf4 38%, #dff1f7 62%, #fbf1d6 100%);
 }
 
-/* Затемнение над пейзажем героя: слева под текстом и у верхнего края */
+/* Светлая дымка над пейзажем героя: слева под текстом (на телефоне — сверху), чтобы текст читался поверх гор */
 .hero-scrim {
-  background:
-    linear-gradient(90deg, rgb(13 26 64 / 0.78) 0%, rgb(13 26 64 / 0.45) 45%, transparent 75%),
-    linear-gradient(180deg, rgb(13 26 64 / 0.55) 0%, transparent 35%);
+  background: linear-gradient(90deg, rgb(251 249 241 / 0.72) 0%, rgb(251 249 241 / 0.4) 42%, transparent 68%);
 }
 @media (max-width: 1023px) {
   .hero-scrim {
-    background: linear-gradient(180deg, rgb(13 26 64 / 0.7) 0%, rgb(13 26 64 / 0.5) 55%, transparent 85%);
+    background: linear-gradient(180deg, rgb(251 249 241 / 0.75) 0%, rgb(251 249 241 / 0.55) 55%, transparent 85%);
   }
 }
 
-/* Мерцание редких звёзд в небе героя */
+
+/* Облака на небе героя медленно плывут; при prefers-reduced-motion стоят на месте */
 @media (prefers-reduced-motion: no-preference) {
-  .hero-twinkle {
-    animation: hero-twinkle 3.5s ease-in-out infinite;
+  .hero-cloud {
+    animation: hero-drift 60s ease-in-out infinite alternate;
+    transform-box: fill-box;
+  }
+  .hero-cloud-1 {
+    animation-duration: 80s;
+    animation-direction: alternate-reverse;
   }
 }
-@keyframes hero-twinkle {
-  50% {
-    opacity: 0.15;
+@keyframes hero-drift {
+  to {
+    translate: 60px 0;
   }
 }
 
-/* Золотой градиент в акцентной строке заголовка */
+/* Акцентная строка заголовка: от зелени всходов к спелой пшенице */
 .text-gold {
-  background: linear-gradient(90deg, var(--color-zar-300), var(--color-zar-400) 60%, #f6dc9f);
+  background: linear-gradient(90deg, #2e7d23, #5f8f17 55%, #a86f05);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -212,7 +219,7 @@ video {
   outline-offset: 2px;
 }
 .on-dark :focus-visible {
-  outline-color: var(--color-zar-400);
+  outline-color: var(--color-wheat-400);
 }
 /* Светлая карточка внутри тёмного блока (форма поиска в герое) — снова гранатовый фокус */
 .on-dark .on-light :focus-visible {
@@ -230,14 +237,14 @@ video {
 }
 .ay-market-label {
   border-radius: 9999px;
-  background: var(--color-lapis-800);
+  background: var(--color-forest-800);
   color: #fff;
   padding: 2px 10px;
   font: 600 13px/1.4 'Noto Sans', sans-serif;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
 }
 .ay-market-price {
-  color: var(--color-zar-300);
+  color: var(--color-wheat-300);
   margin-left: 4px;
 }
 .ay-market-dot {

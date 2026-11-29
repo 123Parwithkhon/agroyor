@@ -1,5 +1,6 @@
 'use server';
 
+import { logAdmin } from '@/lib/admin-log';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
@@ -30,9 +31,13 @@ function done(): never {
 }
 
 export async function saveMarketAction(formData: FormData): Promise<void> {
-  await requireRole('admin', '/admin/prices');
+  const admin = await requireRole('admin', '/admin/prices');
   const id = idOf(formData);
-  const parsed = marketSchema.safeParse(raw(formData));
+  const parsed = marketSchema.safeParse({
+    ...raw(formData),
+    district: String(formData.get('district') ?? ''),
+    locality: String(formData.get('locality') ?? ''),
+  });
   if (!parsed.success || id === 'bad') redirect('/admin/prices?error=1');
   const d = parsed.data;
 
@@ -40,20 +45,21 @@ export async function saveMarketAction(formData: FormData): Promise<void> {
   if (id) {
     await sql`
       UPDATE markets SET name_tj = ${d.nameTj}, name_ru = ${d.nameRu}, name_en = ${d.nameEn},
-        sort_order = ${d.sortOrder}, active = ${d.isActive}
+        district = ${d.district}, locality = ${d.locality}, sort_order = ${d.sortOrder}, active = ${d.isActive}
       WHERE id = ${id}
     `;
   } else {
     await sql`
-      INSERT INTO markets (name_tj, name_ru, name_en, sort_order, active)
-      VALUES (${d.nameTj}, ${d.nameRu}, ${d.nameEn}, ${d.sortOrder}, ${d.isActive})
+      INSERT INTO markets (name_tj, name_ru, name_en, district, locality, sort_order, active)
+      VALUES (${d.nameTj}, ${d.nameRu}, ${d.nameEn}, ${d.district}, ${d.locality}, ${d.sortOrder}, ${d.isActive})
     `;
   }
+  await logAdmin(admin.id, 'catalog', d.nameRu);
   done();
 }
 
 export async function saveProductAction(formData: FormData): Promise<void> {
-  await requireRole('admin', '/admin/prices');
+  const admin = await requireRole('admin', '/admin/prices');
   const id = idOf(formData);
   const parsed = productSchema.safeParse({ ...raw(formData), unit: String(formData.get('unit') ?? '') });
   if (!parsed.success || id === 'bad') redirect('/admin/prices?error=1');
@@ -72,5 +78,6 @@ export async function saveProductAction(formData: FormData): Promise<void> {
       VALUES (${d.nameTj}, ${d.nameRu}, ${d.nameEn}, ${d.unit}, ${d.sortOrder}, ${d.isActive})
     `;
   }
+  await logAdmin(admin.id, 'catalog', d.nameRu);
   done();
 }

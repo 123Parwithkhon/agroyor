@@ -2,7 +2,7 @@ import 'server-only';
 import { db } from '@/lib/db';
 import type { ProductUnit } from '@/lib/equipment';
 
-export type BoardMarket = { id: number; name_tj: string; name_ru: string; name_en: string };
+export type BoardMarket = { id: number; name_tj: string; name_ru: string; name_en: string; district: string | null };
 
 export type BoardRow = {
   product: { id: number; name_tj: string; name_ru: string; name_en: string; unit: ProductUnit };
@@ -57,9 +57,14 @@ export async function getPriceBoard(onDate: string): Promise<PriceBoard> {
   const sql = db();
   const [latest] = await sql<{ d: string | null }[]>`SELECT max(date) AS d FROM prices WHERE date <= ${onDate}`;
   const date = latest?.d ?? null;
-  const markets = await sql<BoardMarket[]>`
-    SELECT id, name_tj, name_ru, name_en FROM markets WHERE active ORDER BY sort_order, id`;
-  if (!date) return { date, markets, rows: [] };
+  const all = await sql<BoardMarket[]>`
+    SELECT id, name_tj, name_ru, name_en, district FROM markets WHERE active ORDER BY sort_order, id`;
+  if (!date) return { date, markets: all, rows: [] };
+  // Рынков по стране много — в таблице только те, где на эту дату есть цены
+  const withData = new Set(
+    (await sql<{ market_id: number }[]>`SELECT DISTINCT market_id FROM prices WHERE date = ${date}`).map((r) => r.market_id),
+  );
+  const markets = withData.size ? all.filter((m) => withData.has(m.id)) : all;
 
   const flat = await sql<Flat[]>`
     SELECT p.id AS product_id, p.name_tj, p.name_ru, p.name_en, p.unit, m.id AS market_id,
@@ -72,7 +77,7 @@ export async function getPriceBoard(onDate: string): Promise<PriceBoard> {
       WHERE x.product_id = p.id AND x.market_id = m.id AND x.date < ${date}
       ORDER BY x.date DESC LIMIT 1
     ) prev ON true
-    WHERE p.active AND m.active
+    WHERE p.active AND m.active AND m.id = ANY(${markets.map((m) => m.id)}::int[])
     ORDER BY p.sort_order, p.id, m.sort_order, m.id`;
 
   const rows: BoardRow[] = [];

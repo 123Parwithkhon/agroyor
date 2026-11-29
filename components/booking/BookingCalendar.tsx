@@ -25,7 +25,7 @@ export default function BookingCalendar({ labels, booked, today, text, selected,
       <div className="grid gap-6 sm:grid-cols-2">
         {labels.months.map((month) => (
           <div key={`${month.year}-${month.month0}`}>
-            <p className="mb-2 text-center font-semibold capitalize text-lapis-900">{month.title}</p>
+            <p className="mb-2 text-center font-semibold capitalize text-forest-900">{month.title}</p>
             <div className="grid grid-cols-7 gap-1 text-center text-xs text-stone-600" aria-hidden="true">
               {labels.weekdays.map((w) => (
                 <span key={w}>{w}</span>
@@ -42,9 +42,9 @@ export default function BookingCalendar({ labels, booked, today, text, selected,
                   : past
                     ? 'text-stone-400'
                     : picked
-                      ? 'bg-firuza-700 font-semibold text-white'
+                      ? 'bg-leaf-700 font-semibold text-white'
                       : 'bg-white';
-                const ring = d === today && !picked ? 'ring-2 ring-firuza-700' : '';
+                const ring = d === today && !picked ? 'ring-2 ring-leaf-700' : '';
                 const status = busy ? text.busy : picked ? text.selected : past ? '' : text.free;
                 const label = status ? `${d} — ${status}` : d;
                 if (onPick && !busy && !past) {
@@ -55,7 +55,7 @@ export default function BookingCalendar({ labels, booked, today, text, selected,
                       onClick={() => onPick(d)}
                       aria-label={label}
                       aria-pressed={picked}
-                      className={`min-h-10 rounded ${cls} ${ring} hover:outline hover:outline-firuza-600`}
+                      className={`min-h-10 rounded ${cls} ${ring} hover:outline hover:outline-leaf-600`}
                     >
                       {Number(d.slice(8, 10))}
                     </button>
@@ -78,7 +78,7 @@ export default function BookingCalendar({ labels, booked, today, text, selected,
         </span>
         {onPick && (
           <span className="inline-flex items-center gap-1">
-            <span className="rounded bg-firuza-700 px-2 py-0.5 font-semibold text-white">1</span>
+            <span className="rounded bg-leaf-700 px-2 py-0.5 font-semibold text-white">1</span>
             {text.selected}
           </span>
         )}

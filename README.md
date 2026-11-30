@@ -14,6 +14,7 @@
 | Жюри, инвестор, партнёр | [docs/BUSINESS_PLAN.md](docs/BUSINESS_PLAN.md) — проблема, решение, модель дохода, финансы на 3 года; на сайте — страница `/about` |
 | Разработчик | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — карта папок, путь данных, рецепты «как добавить…» |
 | Хочу посмотреть | Демо: https://123parwithkhon.github.io/agroyor/ или «Локальный запуск» ниже |
+| Хочу запустить онлайн | [docs/DEPLOY.md](docs/DEPLOY.md) — полная версия на Vercel + Neon за 15 минут |
 
 ## Погода + тип техники
 

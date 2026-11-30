@@ -1,5 +1,5 @@
 // Начальные данные: рынки, продукты, админ из ADMIN_PHONE/ADMIN_PASSWORD.
-// Флаг --demo (только для локальной PGlite) добавляет демо-пользователей, технику и цены за 30 дней.
+// Флаг --demo (локальная PGlite) или SEED_DEMO=1 (онлайн-база) добавляет демо-пользователей, технику и цены за 30 дней.
 import {
   DEMO_BOOKINGS, DEMO_EQUIPMENT, DEMO_GROUPS, DEMO_PHOTOS, DEMO_REQUESTS, DEMO_SPECS, DEMO_TRIPS, DEMO_USERS, MARKET_FACTORS,
   demoEmail, demoPhone,
@@ -13,7 +13,9 @@ import { resolveWorks } from '../lib/works.ts';
 
 const PLACEHOLDER_PASSWORD = 'change-me-please';
 
-const demo = process.argv.includes('--demo');
+// Онлайн-база (Neon) получает демо-данные только по явному SEED_DEMO=1 — например, для показа на выставке.
+const demoOnline = process.env.SEED_DEMO === '1';
+const demo = process.argv.includes('--demo') || demoOnline;
 const { sql, local, close } = await connectForScript();
 
 const MARKETS = [
@@ -331,7 +333,9 @@ async function seedDemo() {
 }
 
 try {
-  if (demo && !local) throw new Error('--demo разрешён только для локальной БД (DATABASE_URL=pglite://...)');
+  if (demo && !local && !demoOnline) {
+    throw new Error('--demo разрешён только для локальной БД; для онлайн-базы задайте SEED_DEMO=1 (см. docs/DEPLOY.md)');
+  }
   await seedMarkets();
   await seedProducts();
   await seedSchool();

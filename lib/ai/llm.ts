@@ -7,6 +7,9 @@ import { EQUIPMENT_TYPES } from '@/lib/equipment';
 import type { Lang } from '@/lib/i18n';
 import { WORKS } from '@/lib/works';
 import { parseModelJson } from '@/lib/ai/schema';
+import { PROJECT_FACTS } from '@/lib/ai/about-kb';
+import { CROP_GUIDE } from '@/lib/ai/crop-guide';
+import { generateContentAudio, interactionAudio, toWav } from '@/lib/ai/tts-format';
 import { AI_CROPS, type AiHints, type AiSnapshot, type LlmOutput } from '@/lib/ai/types';
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
@@ -48,9 +51,10 @@ Pick ONE intent:
 - "advisor": farmer describes a crop/field/task or problem and needs agronomy advice and machinery (plough 3 ha, onion leaves yellowing…);
 - "photo": a plant/leaf/soil photo is attached (or the user asks to check a photo) — identify the likely disease/pest/deficiency;
 - "listing": an owner describes a machine to rent out (model, place, price, works himself) — fill the listing fields;
-- "market": where to sell produce / market prices / weather windows / whether to rent machinery now.
+- "market": where to sell produce / market prices / weather windows / whether to rent machinery now;
+- "general": questions about AgroYor itself (what it is, how to use it, booking, listing, where prices come from, cost, languages, plans), greetings, thanks, or any other question (e.g. general farming knowledge). Answer it directly and helpfully; for questions about the project use ONLY the facts below.
 
-Answer in ${LANG_NAME[lang]}. "reply": 2–4 short practical sentences, plain text, no markdown. "bullets": up to 4 concrete steps.
+Answer in ${LANG_NAME[lang]}. "reply": 2–4 short practical sentences (up to 6 for "general"), plain text, no markdown — it may be read aloud. "bullets": up to 4 concrete steps (may be empty).
 STRICT RULES:
 - Never invent machinery offers, owners, phone numbers, prices or weather numbers — the app attaches real catalogue cards, real prices and a real forecast to your answer. You may refer to them in general terms ("see the offers below").
 - For plant protection recommend product groups/active ingredients only, and say to follow the label of a registered product. If unsure, say so and give lower confidence.
@@ -58,7 +62,7 @@ STRICT RULES:
 - Use null when something is unknown. Do not guess districts or prices that were not mentioned.
 
 Return ONLY a JSON object with exactly these keys:
-{"intent": "advisor|photo|listing|market",
+{"intent": "advisor|photo|listing|market|general",
  "reply": string, "bullets": string[],
  "crop": ${AI_CROPS.map((c) => `"${c}"`).join('|')}|null,
  "district": district code|null,
@@ -69,7 +73,9 @@ Return ONLY a JSON object with exactly these keys:
  "product": English product name (Onion, Potato, Carrot, Tomato, Apples, Dried apricots, Flour, Beef, Grapes, Pomegranate, Cucumbers, Wheat)|null,
  "qtyKg": number|null,
  "listing": null | {"type": equipment type|null, "title": "type + model as the owner wrote it"|null, "district": code|null, "price": number|null, "unit": "hectare|day|hour"|null, "withOperator": boolean|null, "description": {"tj": string, "ru": string, "en": string}}}
-District codes in Sughd: ${sughd}. Other codes: ${others}.`;
+District codes in Sughd: ${sughd}. Other codes: ${others}.
+
+${PROJECT_FACTS}`;
 }
 
 function userPrompt(text: string, hints: AiHints, snapshot: AiSnapshot): string {
@@ -89,10 +95,21 @@ function userPrompt(text: string, hints: AiHints, snapshot: AiSnapshot): string 
       unit: hints.unit,
       withOperator: hints.withOperator,
       model: hints.model,
+      topic: hints.topic,
+      followUp: hints.followUp,
+      question: hints.question,
+      day: hints.day,
     })}`,
   );
   // Немного контекста, чтобы текст модели не расходился с карточками (сами карточки строит приложение)
   const kinds = [...new Set(snapshot.catalog.map((e) => e.type))].join(', ');
+  // Справочник культуры — чтобы сроки и подкормка в тексте модели совпадали с приложением
+  if (hints.crop && (hints.question === 'timing' || hints.question === 'feeding' || (!hints.works.length && !hints.problems.length))) {
+    const g = CROP_GUIDE[hints.crop];
+    parts.push(`Reference for ${hints.crop} in Tajikistan valleys (use these dates, 2–4 weeks later in the mountains; never give fertiliser doses, say "by soil test and label"): sowing ${g.sow.en}; harvest ${g.harvest.en}; feeding ${g.feed.en}.`);
+  }
+  if (hints.question === 'price') parts.push('The user asks what the work costs: the app attaches the real price range from the catalogue — do not invent prices.');
+  if (hints.followUp) parts.push('This is a short follow-up to the previous question: the fields above already include what the user said before. Keep the same task unless the user clearly changes it.');
   if (kinds) parts.push(`Machinery types available in the catalogue: ${kinds}.`);
   if (hints.intent === 'market' && snapshot.prices.rows.length) {
     const m = snapshot.prices.markets;
@@ -271,4 +288,83 @@ export async function transcribe(audio: Media, lang: Lang, signal?: AbortSignal)
     }
   }
   return null;
+}
+
+// ---------- Текст → голос (озвучка ответа) ----------
+//
+// Основная модель — gemini-3.8-flash-tts (Interactions API): поддерживает таджикский, русский и
+// английский, язык определяет сама, отдаёт готовый WAV. Запасная — старая TTS через generateContent.
+
+const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts';
+const TTS_LEGACY_MODEL = process.env.GEMINI_TTS_LEGACY_MODEL || 'gemini-2.5-flash-preview-tts';
+const TTS_VOICE = process.env.GEMINI_TTS_VOICE || 'Kore';
+const TTS_TIMEOUT = Number(process.env.AI_TTS_TIMEOUT_MS) || 15000;
+const TTS_STYLE: Record<Lang, string> = {
+  tj: 'calm, warm and clear, like a friendly agronomist from Tajikistan speaking Tajik',
+  ru: 'calm, warm and clear, like a friendly agronomist',
+  en: 'calm, warm and clear, like a friendly agronomist',
+};
+
+const b64ToWav = (a: { data: string; mime: string }) => ({
+  mime: 'audio/wav',
+  data: Buffer.from(toWav(new Uint8Array(Buffer.from(a.data, 'base64')), a.mime)).toString('base64'),
+});
+
+async function ttsInteractions(text: string, lang: Lang, key: string, signal?: AbortSignal) {
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      model: TTS_MODEL,
+      input: [{
+        type: 'user_input',
+        content: [{ type: 'text', text, annotations: [{ type: 'speech_metadata', style: TTS_STYLE[lang] }] }],
+      }],
+      response_format: { type: 'audio' },
+      generation_config: { speech_config: [{ voice: TTS_VOICE }] },
+    }),
+    signal: timeoutSignal(TTS_TIMEOUT, signal),
+  });
+  if (!res.ok) throw new Error(`Gemini TTS ${TTS_MODEL} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const audio = interactionAudio(await res.json());
+  if (!audio) throw new Error(`Gemini TTS ${TTS_MODEL}: нет аудио в ответе`);
+  return b64ToWav(audio);
+}
+
+async function ttsLegacy(text: string, lang: Lang, key: string, signal?: AbortSignal) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${TTS_LEGACY_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: `Read aloud in ${LANG_NAME[lang]}, ${TTS_STYLE[lang]}:\n${text}` }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: TTS_VOICE } } },
+      },
+    }),
+    signal: timeoutSignal(TTS_TIMEOUT, signal),
+  });
+  if (!res.ok) throw new Error(`Gemini TTS ${TTS_LEGACY_MODEL} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const audio = generateContentAudio(await res.json());
+  if (!audio) throw new Error(`Gemini TTS ${TTS_LEGACY_MODEL}: нет аудио в ответе`);
+  return b64ToWav(audio);
+}
+
+/** Озвучка текста на сервере (WAV, base64). null — нет ключа или обе модели не ответили. */
+export async function speak(text: string, lang: Lang, signal?: AbortSignal): Promise<{ mime: string; data: string } | null> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return null;
+  try {
+    return await ttsInteractions(text, lang, key, signal);
+  } catch (e) {
+    console.warn('[agroyor-ai] TTS:', errorText(e));
+  }
+  // Старая модель таджикский официально не знает — но лучше так, чем молчать
+  if (signal?.aborted) return null;
+  try {
+    return await ttsLegacy(text, lang, key, signal);
+  } catch (e) {
+    console.warn('[agroyor-ai] TTS (запасная):', errorText(e));
+    return null;
+  }
 }

@@ -1,15 +1,16 @@
 // POST /api/agroyor-ai — единый вход «AgroYor AI».
 //  { kind?: 'ask', text, lang, district?, image?, preset?, demo? } → AiResponse
 //  { kind: 'transcribe', lang, audio }                               → AiTranscribeResponse
+//  { kind: 'speak', lang, text }                                     → AiSpeakResponse (озвучка, WAV)
 // Порядок: разбор по словам → данные (каталог, цены, погода) → Gemini → Groq → локальный движок.
 // Роут не отвечает 500 на сбой моделей или сети: в худшем случае отвечает локальный движок.
 import { z } from 'zod';
 import { isLang, LANGS, type Lang } from '@/lib/i18n';
 import { forecastFor, loadSnapshot } from '@/lib/ai/context';
 import { buildAnswer, forecastDistrict, localAnswer, mergeHints, needsWeather, PRESET_PROMPTS, txt } from '@/lib/ai/engine';
-import { askModel, providersConfigured, transcribe } from '@/lib/ai/llm';
-import { parseQuery } from '@/lib/ai/nlu';
-import { AI_PRESETS, type AiResponse, type AiStep, type AiTranscribeResponse } from '@/lib/ai/types';
+import { askModel, providersConfigured, speak, transcribe } from '@/lib/ai/llm';
+import { cleanContext, parseQuery } from '@/lib/ai/nlu';
+import { AI_PRESETS, type AiResponse, type AiSpeakResponse, type AiStep, type AiTranscribeResponse } from '@/lib/ai/types';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -32,6 +33,8 @@ const AskSchema = z
     image: media(IMAGE_MIME, MAX_IMAGE_B64).nullish(),
     preset: z.enum(AI_PRESETS).nullish(),
     demo: z.boolean().optional(),
+    // Проверяется поштучно в cleanContext — неверный контекст просто отбрасывается
+    context: z.unknown().optional(),
   })
   .refine((b) => b.text.trim().length > 0 || b.image || b.preset, { message: 'empty' });
 
@@ -40,6 +43,8 @@ const TranscribeSchema = z.object({
   lang: z.enum(LANGS),
   audio: z.object({ mime: z.string().regex(AUDIO_MIME), data: z.string().min(16).max(MAX_AUDIO_B64).regex(/^[A-Za-z0-9+/=]+$/) }),
 });
+
+const SpeakSchema = z.object({ kind: z.literal('speak'), lang: z.enum(LANGS), text: z.string().trim().min(1).max(1500) });
 
 // ---------- Лимит запросов: в памяти процесса, по IP ----------
 
@@ -74,7 +79,7 @@ const json = (body: unknown, status = 200) =>
 /** Возможности сервера для интерфейса: есть ли ключи (голос → текст, анализ фото). Ключи не раскрываются. */
 export function GET(): Response {
   const providers = providersConfigured();
-  return json({ stt: providers.length > 0, vision: providers.length > 0 });
+  return json({ stt: providers.length > 0, vision: providers.length > 0, tts: providers.includes('gemini') });
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -83,6 +88,15 @@ export async function POST(req: Request): Promise<Response> {
     body = await req.json();
   } catch {
     return json({ error: 'bad_json' }, 400);
+  }
+
+  if ((body as { kind?: unknown } | null)?.kind === 'speak') {
+    const parsed = SpeakSchema.safeParse(body);
+    if (!parsed.success) return json({ error: 'bad_request' }, 400);
+    const none: AiSpeakResponse = { ok: false, mime: '', data: '' };
+    if (!allow(clientIp(req))) return json(none);
+    const r = await speak(parsed.data.text, parsed.data.lang, req.signal);
+    return json(r ? ({ ok: true, ...r } satisfies AiSpeakResponse) : none);
   }
 
   if ((body as { kind?: unknown } | null)?.kind === 'transcribe') {
@@ -115,8 +129,9 @@ export async function POST(req: Request): Promise<Response> {
         snapshot: { today, catalog: [], prices: { date: null, markets: [], rows: [] } },
         weather: null,
         source: 'local',
-        notice: txt('noticeOffline', lang),
+        notice: txt('noticeLocal', lang),
         preset: b.preset ?? null,
+        context: cleanContext(b.context),
       }),
     );
   }
@@ -129,11 +144,12 @@ async function answer(b: {
   image: { mime: string; data: string } | null;
   preset?: (typeof AI_PRESETS)[number] | null;
   demo?: boolean;
+  context?: unknown;
   ip: string;
   signal: AbortSignal;
 }): Promise<AiResponse> {
   const hasImage = !!b.image;
-  const hints = parseQuery(b.text, { hasImage, fallbackDistrict: b.district });
+  const hints = parseQuery(b.text, { hasImage, fallbackDistrict: b.district, context: b.preset ? null : cleanContext(b.context) });
   if (b.preset) hints.intent = b.preset;
   const snapshotP = loadSnapshot();
 
@@ -194,6 +210,6 @@ async function answer(b: {
     weather,
     source: model?.provider ?? 'local',
     steps,
-    notice: limited ? txt('noticeLimit', b.lang) : llm ? null : txt('noticeOffline', b.lang),
+    notice: limited ? txt('noticeLimit', b.lang) : llm || merged.intent === 'general' ? null : txt('noticeLocal', b.lang),
   });
 }

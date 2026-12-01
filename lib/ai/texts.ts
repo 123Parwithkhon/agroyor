@@ -12,6 +12,7 @@ export const AI_TEXT = {
   titlePhoto: { tj: 'Духтури саҳро: натиҷаи санҷиш', ru: 'Доктор полей: результат проверки', en: 'Field doctor: check result' },
   titleListing: { tj: 'Эълон тайёр аст — санҷед ва нашр кунед', ru: 'Объявление готово — проверьте и опубликуйте', en: 'Your listing is ready — check and publish' },
   titleMarket: { tj: 'Нархҳои бозор ва обу ҳаво', ru: 'Цены рынков и погода', en: 'Market prices and weather' },
+  titleGeneral: { tj: 'AgroYor AI ҷавоб медиҳад', ru: 'AgroYor AI отвечает', en: 'AgroYor AI answers' },
 
   // Подбор техники
   advisorLead: {
@@ -176,6 +177,12 @@ export const AI_TEXT = {
   tonnes: { tj: 'т', ru: 'т', en: 't' },
 
   // Режимы
+  // Сервер ответил, но без внешней модели (нет ключей или лимит) — это не «офлайн»
+  noticeLocal: {
+    tj: 'Ҷавобро ёрдамчии дохилии AgroYor аз рӯи каталог, нархҳо ва қоидаҳои агрономӣ сохт.',
+    ru: 'Ответ собрал встроенный помощник AgroYor по каталогу, ценам и агрономическим правилам.',
+    en: 'This answer was built by the built-in AgroYor assistant from the catalogue, prices and agronomy rules.',
+  },
   noticeOffline: {
     tj: 'Режими офлайн: ҷавобро ёрдамчии дохилии AgroYor аз рӯи каталог, нархҳо ва қоидаҳои агрономӣ сохт.',
     ru: 'Офлайн-режим: ответ собрал встроенный помощник AgroYor по каталогу, ценам и агрономическим правилам.',
@@ -191,6 +198,66 @@ export const AI_TEXT = {
     ru: 'Слишком много запросов — в этот раз ответил встроенный помощник.',
     en: 'Too many requests — the built-in assistant answered this time.',
   },
+  // Справочник культур
+  guideTiming: {
+    tj: '{crop}: кишт — {sow}; ҷамъоварӣ — {harvest}.',
+    ru: '{crop}: сев/посадка — {sow}; уборка — {harvest}.',
+    en: '{crop}: sowing/planting — {sow}; harvest — {harvest}.',
+  },
+  guideFeeding: {
+    tj: '{crop}, ғизодиҳӣ: {feed}.',
+    ru: '{crop}, подкормка: {feed}.',
+    en: '{crop}, feeding: {feed}.',
+  },
+  guideAskCrop: {
+    tj: 'Барои кадом зироат? Масалан: «гандумро кай кишт кунам» ё «пахтаро чӣ хел ғизо диҳам».',
+    ru: 'Для какой культуры? Например: «когда сеять пшеницу» или «чем подкормить хлопок».',
+    en: 'For which crop? For example: “when to sow wheat” or “how to feed cotton”.',
+  },
+  guideAskWork: {
+    tj: 'Чӣ кор лозим: шудгор, кишт, дорупошӣ ё ҷамъоварӣ? Нависед — техника интихоб мекунам.',
+    ru: 'Что нужно сделать: вспахать, посеять, обработать или убрать урожай? Напишите — подберу технику.',
+    en: 'What do you need: ploughing, sowing, spraying or harvesting? Tell me and I will pick machinery.',
+  },
+  // Цена работы по каталогу
+  priceRange: {
+    tj: '{work} дар каталоги AgroYor: аз {min} то {max} барои {unit}, аксар вақт тақрибан {median} (пешниҳодҳо: {count}).',
+    ru: '{work} в каталоге AgroYor: от {min} до {max} за {unit}, чаще всего около {median} (предложений: {count}).',
+    en: '{work} in the AgroYor catalogue: {min} to {max} per {unit}, usually about {median} ({count} offers).',
+  },
+  priceOne: {
+    tj: '{work} дар каталоги AgroYor: {median} барои {unit} (1 пешниҳод).',
+    ru: '{work} в каталоге AgroYor: {median} за {unit} (1 предложение).',
+    en: '{work} in the AgroYor catalogue: {median} per {unit} (1 offer).',
+  },
+  priceTotal: {
+    tj: 'Барои {area} тақрибан {total}.',
+    ru: 'На {area} — около {total}.',
+    en: 'For {area} — about {total}.',
+  },
+  // «Можно ли завтра?»
+  canDoOk: {
+    tj: '{day} ({date}) барои {work} рӯзи хуб аст.',
+    ru: '{day} ({date}) для работы «{work}» — подходящий день.',
+    en: '{day} ({date}) is a good day for {work}.',
+  },
+  canDoWarn: {
+    tj: '{day} ({date}) барои {work} — бо эҳтиёт: {note}',
+    ru: '{day} ({date}) для работы «{work}» — с оговорками: {note}',
+    en: '{day} ({date}) is possible for {work}, with care: {note}',
+  },
+  canDoBad: {
+    tj: '{day} ({date}) барои {work} мувофиқ нест: {note}',
+    ru: '{day} ({date}) для работы «{work}» не подходит: {note}',
+    en: '{day} ({date}) is not suitable for {work}: {note}',
+  },
+  canDoBest: { tj: 'Рӯзи наздиктарини мувофиқ — {best}.', ru: 'Ближайший подходящий день — {best}.', en: 'The nearest good day is {best}.' },
+  dayToday: { tj: 'Имрӯз', ru: 'Сегодня', en: 'Today' },
+  dayTomorrow: { tj: 'Фардо', ru: 'Завтра', en: 'Tomorrow' },
+  dayAfter: { tj: 'Пасфардо', ru: 'Послезавтра', en: 'The day after tomorrow' },
+  unitHectare: { tj: 'гектар', ru: 'гектар', en: 'hectare' },
+  unitDay: { tj: 'рӯз', ru: 'день', en: 'day' },
+  unitHour: { tj: 'соат', ru: 'час', en: 'hour' },
   unclear: {
     tj: 'Ман метавонам техника интихоб кунам, касалии зироатро аз рӯи акс муайян кунам, эълон созам ва нархҳои бозор бо обу ҳаворо таҳлил кунам. Чӣ лозим аст?',
     ru: 'Я могу подобрать технику, определить болезнь по фото, составить объявление и разобрать цены рынков с погодой. Что нужно?',

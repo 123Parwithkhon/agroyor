@@ -19,6 +19,11 @@ type Props = {
   failed: boolean;
   /** Кнопка «Перенести в форму» (в статической демо-версии форм нет) */
   canApply: boolean;
+  /** Ответ сейчас читается вслух */
+  speaking: boolean;
+  /** Есть чем озвучить (голос браузера или сервер) */
+  canSpeak: boolean;
+  onSpeak: () => void;
   onAgain: () => void;
 };
 
@@ -39,7 +44,7 @@ const shortDate = (iso: string, lang: Lang) => formatDateShort(iso, lang);
 const weekday = (iso: string, lang: Lang) => WEEKDAYS_SHORT[lang][weekdayIndex(iso)] ?? '';
 
 /** Структурированный ответ AgroYor AI: текст, диагноз, шаги, погода, цены, техника, объявление. */
-export function AiAnswer({ result: r, labels, lang, failed, canApply, onAgain }: Props) {
+export function AiAnswer({ result: r, labels, lang, failed, canApply, speaking, canSpeak, onSpeak, onAgain }: Props) {
   const [descLang, setDescLang] = useState<Lang>(lang);
   const [copied, setCopied] = useState(false);
 
@@ -48,11 +53,41 @@ export function AiAnswer({ result: r, labels, lang, failed, canApply, onAgain }:
       <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sand-200 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-extrabold text-forest-900">{r.title}</h2>
+          <span className="flex flex-wrap items-center gap-2">
+          {canSpeak && (
+            <button
+              type="button"
+              onClick={onSpeak}
+              aria-pressed={speaking}
+              data-testid="ai-listen"
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ring-1 transition ${
+                speaking ? 'bg-forest-900 text-wheat-300 ring-forest-900' : 'bg-white text-forest-800 ring-sand-300 hover:bg-sand-50'
+              }`}
+            >
+              {speaking ? (
+                <span className="flex h-4 items-end gap-0.5" aria-hidden="true">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="w-1 rounded-full bg-current motion-safe:animate-pulse" style={{ height: `${8 + i * 4}px`, animationDelay: `${i * 150}ms` }} />
+                  ))}
+                </span>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true">
+                  <path d="M4 9h4l5-4v14l-5-4H4z" />
+                  <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+                </svg>
+              )}
+              {speaking ? labels.listenStop : labels.listen}
+            </button>
+          )}
           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${SOURCE_TONE[r.source]}`}>
             <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
             {labels.sourceLabel}: {labels.source[r.source]}
           </span>
+          </span>
         </div>
+        {r.followUp && (
+          <p className="mt-2 text-sm font-medium text-leaf-800" data-testid="ai-followup">↪ {labels.followUp}</p>
+        )}
         {(r.notice || failed) && (
           <p className="mt-3 rounded-lg bg-wheat-50 px-3 py-2 text-sm text-wheat-700">{failed ? labels.error : r.notice}</p>
         )}
@@ -89,7 +124,7 @@ export function AiAnswer({ result: r, labels, lang, failed, canApply, onAgain }:
           <div className="mt-4">
             <h3 className={h3}>
               <Icon name="check" className="size-5 text-leaf-700" />
-              {labels.steps}
+              {r.intent === 'general' || r.intent === 'market' ? labels.keyPoints : labels.steps}
             </h3>
             <ol className="mt-2 space-y-2">
               {r.bullets.map((b, i) => (
@@ -99,6 +134,20 @@ export function AiAnswer({ result: r, labels, lang, failed, canApply, onAgain }:
                 </li>
               ))}
             </ol>
+          </div>
+        )}
+        {r.links.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {r.links.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-leaf-50 px-4 text-sm font-semibold text-leaf-800 ring-1 ring-leaf-600/30 hover:bg-leaf-100"
+              >
+                {l.label}
+                <Icon name="arrow" className="size-4" />
+              </Link>
+            ))}
           </div>
         )}
       </div>

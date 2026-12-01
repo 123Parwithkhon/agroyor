@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildAnswer, localAnswer, PRESET_PROMPTS, weatherAdvice } from '../lib/ai/engine.ts';
+import { buildAnswer, displayTitle, localAnswer, PRESET_PROMPTS, weatherAdvice } from '../lib/ai/engine.ts';
 import { PROBLEMS } from '../lib/ai/knowledge.ts';
-import { findArea, findDistrict, findModel, findPrice, findQtyKg, parseQuery } from '../lib/ai/nlu.ts';
+import { cleanContext, findArea, findDistrict, findModel, findPrice, findQtyKg, fixTypos, parseQuery, toContext } from '../lib/ai/nlu.ts';
 import { parseModelJson } from '../lib/ai/schema.ts';
+import { AI_TOPICS, topicAnswer } from '../lib/ai/about-kb.ts';
+import { chunks, speechText } from '../components/ai/speech.ts';
+import { generateContentAudio, interactionAudio, pcmToWav, tajikForRussianVoice, toWav } from '../lib/ai/tts-format.ts';
 import { AI_TEXT, LISTING_TEMPLATE, OPERATOR_TEXT, TYPE_TITLE, WORK_NAME } from '../lib/ai/texts.ts';
 import type { AiSnapshot } from '../lib/ai/types.ts';
 import type { DayWeather } from '../lib/weather.ts';
@@ -205,4 +208,173 @@ test('тексты ИИ: таджикский без русских букв, а
     assert.ok(!CYRILLIC.test(x.en), `en: ${x.en}`);
     assert.ok(x.tj && x.ru && x.en);
   }
+});
+
+// ---------- Вопросы о проекте и озвучка ----------
+
+test('вопросы о проекте: тема и сценарий general на трёх языках', () => {
+  const cases: [string, string][] = [
+    ['Расскажи об этом проекте', 'about'],
+    ['что за сайт AgroYor?', 'about'],
+    ['Дар бораи ин лоиҳа нақл кун', 'about'],
+    ['Tell me about this project', 'about'],
+    ['что ты умеешь?', 'help'],
+    ['Ту кистӣ?', 'help'],
+    ['Как забронировать трактор?', 'howBook'],
+    ['как подать объявление о своей технике', 'howList'],
+    ['Откуда берутся цены и как часто обновляются?', 'prices'],
+    ['это бесплатно?', 'cost'],
+    ['Работает без интернета?', 'offline'],
+    ['Привет', 'greeting'],
+    ['Раҳмат!', 'thanks'],
+    ['Where do prices come from?', 'prices'],
+  ];
+  for (const [q, topic] of cases) {
+    const h = parseQuery(q);
+    assert.equal(h.intent, 'general', q);
+    assert.equal(h.topic, topic, q);
+  }
+});
+
+test('вопросы о проекте не перехватывают рабочие сценарии', () => {
+  assert.equal(parseQuery('Привет, нужно вспахать 3 га в Спитамене').intent, 'advisor');
+  assert.equal(parseQuery('Расскажи о болезнях лука, листья желтеют').intent, 'advisor');
+  assert.equal(parseQuery(PRESET_PROMPTS.listing.ru).intent, 'listing');
+  assert.equal(parseQuery(PRESET_PROMPTS.market.tj).intent, 'market');
+  assert.equal(parseQuery('Расскажи о проекте', { hasImage: true }).intent, 'photo');
+  // Непонятный вопрос — справка о том, что умеет помощник
+  const h = parseQuery('сколько будет дважды два');
+  assert.equal(h.intent, 'general');
+  assert.equal(h.topic, 'help');
+});
+
+test('ответ о проекте: живые числа, ссылки, без погоды и техники', () => {
+  const r = localAnswer({ text: 'Расскажи об этом проекте', lang: 'ru', hasImage: false, snapshot: SNAPSHOT, weather: WEEK, source: 'local', notice: null });
+  assert.equal(r.intent, 'general');
+  assert.match(r.reply, /AgroYor — платформа/);
+  assert.ok(r.bullets.some((b) => b.includes(String(SNAPSHOT.catalog.length))));
+  assert.ok(r.links.some((l) => l.href === '/about'));
+  assert.equal(r.weather, null);
+  assert.equal(r.equipment.length, 0);
+  const tj = localAnswer({ text: 'Чӣ тавр иҷора гирам?', lang: 'tj', hasImage: false, snapshot: SNAPSHOT, weather: null, source: 'local', notice: null });
+  assert.equal(tj.intent, 'general');
+  assert.match(tj.reply, /тақвим/);
+});
+
+test('база знаний о проекте: все темы на трёх языках, таджикский без русских букв', () => {
+  for (const topic of AI_TOPICS) {
+    for (const lang of ['tj', 'ru', 'en'] as const) {
+      const a = topicAnswer(topic, lang, { listings: 7, markets: 3 });
+      assert.ok(a.reply.length > 20, `${topic}/${lang}`);
+      assert.ok(!a.reply.includes('{'), `${topic}/${lang}: подстановка`);
+      if (lang === 'tj') for (const t of [a.reply, ...a.bullets]) assert.ok(!NOT_TAJIK.test(t), `tj ${topic}: ${t}`);
+      if (lang === 'en') for (const t of [a.reply, ...a.bullets, ...a.links.map((l) => l.label)]) assert.ok(!CYRILLIC.test(t.replace(/ТҶ \/ РУ/g, '')), `en ${topic}: ${t}`);
+    }
+  }
+});
+
+test('озвучка: текст без значков, длинный ответ — на короткие фразы', () => {
+  const r = localAnswer({ text: PRESET_PROMPTS.market.ru, lang: 'ru', hasImage: false, snapshot: SNAPSHOT, weather: WEEK, source: 'local', notice: null });
+  const said = speechText(r);
+  assert.ok(!/[▲▼→«»]/.test(said));
+  assert.ok(!/\d\s?с\./.test(said), said);
+  assert.match(said, /сомони/);
+  const parts = chunks(`${'Очень длинное предложение, '.repeat(20)}конец. Второе.`);
+  assert.ok(parts.every((p) => p.length <= 220), parts.join('|'));
+  assert.ok(parts.join(' ').includes('Второе.'));
+});
+
+test('озвучка на трёх языках: ответ Gemini TTS, WAV и таджикский для русского голоса', () => {
+  // Interactions API (gemini-3.8-flash-tts): последний аудиоблок модели
+  const wav = pcmToWav(new Uint8Array([1, 0, 2, 0]), 24000);
+  const b64 = Buffer.from(wav).toString('base64');
+  const resp = { steps: [{ type: 'user_input', content: [{ type: 'text', text: 'Салом' }] }, { type: 'model_output', content: [{ type: 'audio', data: b64 }] }] };
+  assert.equal(interactionAudio(resp)?.data, b64);
+  assert.equal(interactionAudio({ steps: [] }), null);
+  assert.equal(interactionAudio(null), null);
+  // Готовый WAV не трогаем, «сырой» PCM получает заголовок с частотой из mime
+  assert.equal(toWav(wav).length, wav.length);
+  const raw = toWav(new Uint8Array([1, 0, 2, 0]), 'audio/L16;codec=pcm;rate=16000');
+  assert.equal(String.fromCharCode(...raw.subarray(0, 4)), 'RIFF');
+  assert.equal(new DataView(raw.buffer).getUint32(24, true), 16000);
+  // generateContent (старые модели)
+  assert.equal(generateContentAudio({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: 'AAAA' } }] } }] })?.mime, 'audio/L16;rate=24000');
+  // Таджикские буквы → ближайшие русские, чтобы русский голос их не пропускал
+  assert.equal(tajikForRussianVoice('Ҳосили ғалла дар Ҷиликӯл қимат аст, ӣ'), 'Хосили галла дар Джиликул кимат аст, и');
+});
+
+test('опечатки с телефона: понимаем, но настоящие слова не трогаем', () => {
+  const h = parseQuery('нужнен трактр в спитамени');
+  assert.equal(h.intent, 'advisor');
+  assert.equal(h.district, 'spitamen');
+  assert.ok(h.types.includes('tractor'));
+  assert.equal(fixTypos('как подать объявление'), 'как подать объявление');
+  assert.equal(fixTypos('protect my crops'), 'protect my crops');
+  assert.equal(parseQuery('Как подать объявление?').topic, 'howList');
+});
+
+test('цена объявления без слова «сомони» и «почём»', () => {
+  assert.deepEqual(findPrice('прицеп 2ПТС-4, Гафуров, 150 в день'), { price: 150, unit: 'day' });
+  assert.deepEqual(findPrice('350 за гектар'), { price: 350, unit: 'hectare' });
+  assert.equal(findPrice('вспахать 3 га').price, null);
+  assert.equal(findPrice('а цена 400').price, 400);
+  assert.equal(findPrice('продать 5 тонн').price, null);
+  const h = parseQuery('почём урюк');
+  assert.equal(h.intent, 'market');
+  assert.equal(h.product, 'Dried apricots');
+});
+
+test('уточнения: «а в Исфаре?» продолжает прошлый вопрос, новый вопрос — нет', () => {
+  const plough = toContext(parseQuery('нужно вспахать 3 га в Спитамене'));
+  const a = parseQuery('а в Исфаре?', { context: plough });
+  assert.equal(a.followUp, true);
+  assert.equal(a.intent, 'advisor');
+  assert.equal(a.district, 'isfara');
+  assert.equal(a.areaHa, 3);
+  const sell = toContext(parseQuery('Где выгоднее продать 5 тонн лука из Канибадама?'));
+  const b = parseQuery('а картошку?', { context: sell });
+  assert.equal(b.intent, 'market');
+  assert.equal(b.product, 'Potato');
+  assert.equal(b.qtyKg, 5000);
+  assert.equal(parseQuery('дар Исфара чӣ?', { context: sell }).district, 'isfara');
+  assert.equal(parseQuery('what about Isfara?', { context: plough }).district, 'isfara');
+  assert.equal(parseQuery('Расскажи об этом проекте', { context: plough }).followUp, false);
+  assert.equal(parseQuery('Где выгоднее продать 5 тонн лука?', { context: plough }).intent, 'market');
+  const r = localAnswer({ text: 'а в Исфаре?', lang: 'ru', hasImage: false, snapshot: SNAPSHOT, weather: WEEK, source: 'local', notice: null, context: plough });
+  assert.equal(r.followUp, true);
+  assert.ok(r.equipment.length > 0);
+});
+
+test('контекст от браузера: лишнее и неверное отбрасывается', () => {
+  assert.equal(cleanContext(null), null);
+  assert.equal(cleanContext({ intent: 'hack' }), null);
+  const c = cleanContext({ intent: 'advisor', district: 'atlantis', crop: 'onion', areaHa: -5, works: ['plowing', 'x'], types: ['tractor', 'ufo'], qtyKg: 1e12, model: 'x'.repeat(500) });
+  assert.equal(c?.district, null);
+  assert.equal(c?.crop, 'onion');
+  assert.equal(c?.areaHa, null);
+  assert.deepEqual(c?.works, ['plowing']);
+  assert.deepEqual(c?.types, ['tractor']);
+  assert.equal(c?.qtyKg, null);
+  assert.equal(c?.model, null);
+});
+
+test('английский ответ: модели латиницей, а не «Tractor МТЗ-82»', () => {
+  const r = localAnswer({ text: PRESET_PROMPTS.listing.ru, lang: 'en', hasImage: false, snapshot: SNAPSHOT, weather: null, source: 'local', notice: null });
+  assert.match(r.listing!.title, /MTZ-82/);
+  assert.equal(displayTitle('Прицеп 2ПТС-4', 'trailer', 'en'), 'Trailer 2PTS-4');
+  assert.equal(displayTitle('Прицеп 2ПТС-4', 'trailer', 'ru'), 'Прицеп 2ПТС-4');
+});
+
+test('где продать: из десятков рынков — пять ближайших, от ближнего к дальнему', () => {
+  const list: [string, string][] = [['Худжанд', 'khujand'], ['Истаравшан', 'istaravshan'], ['Исфара', 'isfara'], ['Канибадам', 'konibodom'],
+    ['Пенджикент', 'panjakent'], ['Душанбе — Мехргон', 'dushanbe'], ['Куляб', 'kulob'], ['Хорог', 'khorugh']];
+  const markets = list.map(([n, district], i) => ({ id: i + 1, name_tj: n, name_ru: n, name_en: null, district }));
+  const cells = Object.fromEntries(markets.map((m) => [m.id, { price: 3 + m.id / 10, prev: null }]));
+  const snap: AiSnapshot = { ...SNAPSHOT, prices: { date: '2026-12-01', markets, rows: [{ product: { id: 1, name_tj: 'Пиёз', name_ru: 'Лук', name_en: 'Onion', unit: 'kg' }, cells }] } };
+  const r = localAnswer({ text: 'Где продать 2 тонны лука из Канибадама?', lang: 'ru', hasImage: false, snapshot: snap, weather: null, source: 'local', notice: null });
+  const rows = r.market!.rows;
+  assert.equal(rows.length, 5);
+  assert.equal(rows[0]!.market, 'Канибадам');
+  assert.ok(rows.every((x, i) => i === 0 || (x.distanceKm ?? 999) >= (rows[i - 1]!.distanceKm ?? 999)));
+  assert.ok(!rows.some((x) => x.market === 'Хорог'));
 });

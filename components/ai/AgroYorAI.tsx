@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '@/components/landing/Icon';
 import { localAnswer, needsWeather, forecastDistrict, PRESET_PROMPTS } from '@/lib/ai/engine';
 import type { AiLabels } from '@/lib/ai/labels';
-import { parseQuery } from '@/lib/ai/nlu';
+import { parseQuery, toContext } from '@/lib/ai/nlu';
 import { txt } from '@/lib/ai/texts';
 import {
-  AI_PRESETS, type AiIntent, type AiPreset, type AiResponse, type AiSnapshot, type AiStepKey, type AiTranscribeResponse,
+  AI_PRESETS, type AiContext, type AiIntent, type AiPreset, type AiResponse, type AiSnapshot, type AiStepKey, type AiTranscribeResponse,
 } from '@/lib/ai/types';
 import { todayInDushanbe } from '@/lib/format';
 import { DISTRICT_CENTERS } from '@/lib/geo';
@@ -17,6 +17,7 @@ import type { Lang } from '@/lib/i18n';
 import { BASE_PATH, STATIC_DEMO } from '@/lib/static-demo';
 import { fetchForecast } from '@/lib/weather';
 import { AiAnswer } from './AiAnswer';
+import { canSpeakInBrowser, Speaker, speechText } from './speech';
 
 type Props = {
   lang: Lang;
@@ -32,7 +33,8 @@ type Props = {
 type Image = { mime: string; data: string; preview: string | null };
 type Phase = 'idle' | 'listening' | 'recording' | 'transcribing' | 'loading';
 /** Что умеет сервер (GET /api/agroyor-ai): есть ли ключи для расшифровки голоса */
-type Caps = { stt: boolean };
+type Caps = { stt: boolean; tts: boolean };
+const AUTO_SPEAK_KEY = 'agroyor-ai-speak';
 
 const API = `${BASE_PATH}/api/agroyor-ai`;
 const PRESET_ICON = { advisor: 'tractor', photo: 'leaf', listing: 'megaphone', market: 'coins' } as const;
@@ -50,6 +52,7 @@ const EXPECTED: Record<AiIntent, AiStepKey[]> = {
   photo: ['intent', 'vision', 'knowledge', 'catalog', 'weather', 'model'],
   listing: ['intent', 'place', 'draft', 'model'],
   market: ['intent', 'place', 'prices', 'weather', 'model'],
+  general: ['intent', 'knowledge', 'model'],
 };
 
 // ---------- Web Speech API (в TS нет типов) ----------
@@ -184,24 +187,42 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
   const [demo, setDemo] = useState(false);
   const [recSec, setRecSec] = useState(0);
   const [dragOver, setDragOver] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  /** Читать вслух каждый ответ (на вопрос голосом — читаем всегда) */
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  /** Есть чем озвучить: голос браузера или сервер (узнаём после гидратации) */
+  const [canSpeak, setCanSpeak] = useState(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const srRef = useRef<SpeechRecognitionLike | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
-  const capsRef = useRef<Caps>({ stt: false });
+  const capsRef = useRef<Caps>({ stt: false, tts: false });
+  const speakerRef = useRef<Speaker | null>(null);
+  /** Текущий вопрос надиктован голосом — ответ прочитаем вслух */
+  const voiceAskedRef = useRef(false);
   const requestId = useRef(0);
+  /** Прошлый вопрос — чтобы понять уточнение («а в Исфаре?»); сбрасывается «Новым вопросом» */
+  const contextRef = useRef<AiContext | null>(null);
 
   // Демо-стенд (?demo=1) и возможности сервера — только в браузере, после гидратации
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- адрес доступен только после гидратации
     setDemo(new URLSearchParams(window.location.search).get('demo') === '1');
+    setCanSpeak(canSpeakInBrowser());
+    try {
+      setAutoSpeak(localStorage.getItem(AUTO_SPEAK_KEY) === '1');
+    } catch {
+      // приватный режим — без запоминания
+    }
     if (STATIC_DEMO) return;
     fetch(API, { signal: AbortSignal.timeout(5000) })
       .then((r) => (r.ok ? (r.json() as Promise<Caps>) : null))
       .then((c) => {
-        if (c) capsRef.current = { stt: !!c.stt };
+        if (!c) return;
+        capsRef.current = { stt: !!c.stt, tts: !!c.tts };
+        if (c.tts) setCanSpeak(true);
       })
       .catch(() => {});
   }, []);
@@ -225,8 +246,9 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
     return () => clearInterval(id);
   }, [phase]);
 
-  // Уход со страницы — отпускаем микрофон
+  // Уход со страницы — отпускаем микрофон и замолкаем
   useEffect(() => () => {
+    speakerRef.current?.stop();
     srRef.current?.abort();
     const rec = recRef.current;
     if (rec) {
@@ -246,7 +268,8 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
 
   /** Ответ без сервера: тот же движок, прогноз — напрямую из браузера. */
   async function offline(q: string, hasImage: boolean, preset: AiPreset | null, notice: string): Promise<AiResponse> {
-    const hints = parseQuery(q, { hasImage, fallbackDistrict: district });
+    const context = preset ? null : contextRef.current;
+    const hints = parseQuery(q, { hasImage, fallbackDistrict: district, context });
     const intent = preset ?? hints.intent;
     let weather = null;
     if (needsWeather(intent) && navigator.onLine) {
@@ -263,10 +286,42 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
       source: demo && preset ? 'demo' : 'local',
       notice: demo && preset ? txt('noticeDemo', lang) : notice,
       preset: demo ? preset : preset && !hasImage ? preset : null,
+      context,
     });
   }
 
+  // ---------- Озвучка ответа ----------
+
+  function stopSpeaking() {
+    speakerRef.current?.stop();
+    setSpeaking(false);
+  }
+
+  function speakResult(r: AiResponse) {
+    const speaker = (speakerRef.current ??= new Speaker());
+    const api = !STATIC_DEMO && navigator.onLine && capsRef.current.tts ? API : null;
+    setSpeaking(true);
+    void speaker.speak(speechText(r), r.lang, { api, onEnd: () => setSpeaking(false) }).then((via) => {
+      if (via === 'none') {
+        setSpeaking(false);
+        setHint(labels.speakNone);
+      }
+    });
+  }
+
+  function toggleAutoSpeak() {
+    const next = !autoSpeak;
+    setAutoSpeak(next);
+    if (!next) stopSpeaking();
+    try {
+      localStorage.setItem(AUTO_SPEAK_KEY, next ? '1' : '0');
+    } catch {
+      // без запоминания
+    }
+  }
+
   async function ask(opts: { preset?: AiPreset | null; override?: string } = {}) {
+    stopSpeaking();
     if (phase === 'listening' || phase === 'recording') stopVoice();
     const preset = opts.preset ?? null;
     const q = (opts.override ?? text).trim() || (preset ? PRESET_PROMPTS[preset][lang] : '');
@@ -277,7 +332,10 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
     }
     const id = ++requestId.current;
     const hasImage = !!image;
-    const intent = preset ?? parseQuery(q, { hasImage }).intent;
+    // Быстрый пример начинает разговор заново, обычный вопрос может уточнять прошлый
+    const context = preset ? null : contextRef.current;
+    const asked = parseQuery(q, { hasImage, fallbackDistrict: district, context });
+    const intent = preset ?? asked.intent;
     setExpected(EXPECTED[intent].filter((k) => k !== 'vision' || hasImage));
     setTick(0);
     setHint(null);
@@ -290,7 +348,7 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
     } else {
       try {
         answer = await postJson<AiResponse>(
-          { kind: 'ask', text: q, lang, district, image: image ? { mime: image.mime, data: image.data } : null, preset, demo },
+          { kind: 'ask', text: q, lang, district, image: image ? { mime: image.mime, data: image.data } : null, preset, demo, context },
           hasImage ? 25_000 : 18_000,
         );
         if (!answer || typeof answer.reply !== 'string') throw new Error('bad answer');
@@ -302,7 +360,11 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
     }
     if (id !== requestId.current) return; // пришёл ответ на старый вопрос
     setResult(answer);
+    contextRef.current = answer.intent === 'general' ? contextRef.current : toContext(asked, answer.intent);
     setPhase('idle');
+    // Спросили голосом или включено «читать вслух» — отвечаем голосом
+    if (autoSpeak || voiceAskedRef.current) speakResult(answer);
+    voiceAskedRef.current = false;
   }
 
   function onPreset(p: AiPreset) {
@@ -337,6 +399,8 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
   }
 
   async function startVoice() {
+    // Иначе микрофон услышит самого помощника
+    stopSpeaking();
     setHint(null);
     // Микрофон браузер даёт только на https и localhost. На стенде с телефона по http://192.168… — подсказка
     if (!window.isSecureContext) {
@@ -367,6 +431,7 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
       heard = '';
       for (let i = 0; i < e.results.length; i++) heard += e.results[i]![0]!.transcript;
       setText(before ? `${before} ${heard}` : heard);
+      if (heard.trim()) voiceAskedRef.current = true;
     };
     sr.onerror = (e) => {
       failure = e.error;
@@ -442,6 +507,7 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
         );
         if (r.ok && r.text.trim()) {
           setText((prev) => (prev.trim() ? `${prev.trim()} ${r.text.trim()}` : r.text.trim()));
+          voiceAskedRef.current = true;
           setHint(labels.voiceCheck);
           inputRef.current?.focus();
         } else setHint(labels.voiceError);
@@ -600,6 +666,19 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
               >
                 {voiceOn ? <StopGlyph /> : <MicGlyph />}
               </button>
+              <button
+                type="button"
+                data-testid="ai-autospeak"
+                onClick={toggleAutoSpeak}
+                aria-pressed={autoSpeak}
+                aria-label={autoSpeak ? labels.autoSpeakOn : labels.autoSpeakOff}
+                title={autoSpeak ? labels.autoSpeakOn : labels.autoSpeakOff}
+                className={`${iconBtn} ${
+                  autoSpeak ? 'bg-leaf-700 text-white ring-leaf-800' : 'bg-sand-50 text-forest-800 ring-sand-200 hover:bg-sand-100'
+                }`}
+              >
+                <SpeakerGlyph on={autoSpeak} />
+              </button>
               <span className="min-w-0 flex-1 truncate px-1 text-sm text-stone-500" aria-live="polite" data-testid="ai-status">
                 {status}
               </span>
@@ -669,7 +748,12 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
             lang={lang}
             failed={failed}
             canApply={!STATIC_DEMO}
+            speaking={speaking}
+            canSpeak={canSpeak}
+            onSpeak={() => (speaking ? stopSpeaking() : speakResult(result))}
             onAgain={() => {
+              stopSpeaking();
+              contextRef.current = null;
               setResult(null);
               setText('');
               setImage(null);
@@ -680,6 +764,15 @@ export function AgroYorAI({ lang, labels, snapshot, district, variant = 'hub' }:
         )}
       </div>
     </div>
+  );
+}
+
+function SpeakerGlyph({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-6" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" />
+      {on ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l4 6M21 9l-4 6" />}
+    </svg>
   );
 }
 

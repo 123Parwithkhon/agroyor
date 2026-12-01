@@ -43,6 +43,17 @@ export function OfflineSupport({ text }: { text: string }) {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // Без service worker сайт работает как обычно — ошибку не показываем
     });
+    // Скрипты, стили и картинки этой страницы загрузились раньше, чем заработал service worker, —
+    // передаём их список, чтобы без интернета страница открылась вместе с кнопками и помощником
+    void navigator.serviceWorker.ready.then((reg) => {
+      const urls = new Set<string>();
+      for (const e of performance.getEntriesByType('resource')) urls.add(e.name);
+      document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[rel=stylesheet][href]').forEach((el) => {
+        urls.add('src' in el && el.src ? el.src : (el as HTMLLinkElement).href);
+      });
+      const same = [...urls].filter((u) => u.startsWith(location.origin));
+      reg.active?.postMessage({ type: 'agroyor:precache', urls: same });
+    });
     let alive = true;
     void askServedFromCache().then((cached) => {
       if (alive) setFromCache(cached);

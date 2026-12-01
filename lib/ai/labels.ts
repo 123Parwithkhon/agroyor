@@ -10,7 +10,7 @@ const PLAIN = [
   'presets', 'thinking', 'sourceLabel', 'diagnosis', 'steps', 'equipment', 'estimate', 'km', 'sameDistrict', 'book',
   'allCatalog', 'listing', 'apply', 'copy', 'copied', 'market', 'best', 'pricesOn', 'weather', 'bestDay', 'error',
   'empty', 'again', 'demo', 'privacy', 'photoReady', 'photoBig', 'voiceInsecure', 'voiceRetry', 'voiceNoSpeech',
-  'recSeconds',
+  'recSeconds', 'listen', 'listenStop', 'autoSpeakOff', 'autoSpeakOn', 'speakNone', 'keyPoints', 'followUp',
 ] as const;
 
 const STEPS: AiStepKey[] = ['intent', 'vision', 'place', 'knowledge', 'catalog', 'weather', 'prices', 'draft', 'model'];

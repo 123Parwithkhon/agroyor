@@ -5,9 +5,10 @@ import type { EquipmentType, PriceUnit } from '@/lib/equipment';
 import type { Lang } from '@/lib/i18n';
 import type { DayWeather, Level } from '@/lib/weather';
 import type { Work } from '@/lib/works';
+import type { AiTopic } from '@/lib/ai/about-kb';
 
-/** Четыре сценария единого помощника. */
-export const AI_INTENTS = ['advisor', 'photo', 'listing', 'market'] as const;
+/** Сценарии единого помощника: четыре рабочих + general — вопросы о проекте, приветствие, справка. */
+export const AI_INTENTS = ['advisor', 'photo', 'listing', 'market', 'general'] as const;
 export type AiIntent = (typeof AI_INTENTS)[number];
 
 /** Быстрые пресеты-чипсы под строкой ввода (в демо-режиме — выверенные сценарии). */
@@ -18,7 +19,9 @@ export type AiPreset = (typeof AI_PRESETS)[number];
 export type AiSource = 'gemini' | 'groq' | 'local' | 'demo';
 
 /** Культуры, о которых знает база агрознаний (lib/ai/knowledge.ts). */
-export const AI_CROPS = ['onion', 'potato', 'cotton', 'tomato', 'wheat', 'orchard', 'grape', 'cucumber', 'carrot'] as const;
+export const AI_CROPS = [
+  'onion', 'potato', 'cotton', 'tomato', 'wheat', 'orchard', 'grape', 'cucumber', 'carrot', 'melon', 'corn', 'rice', 'cabbage',
+] as const;
 export type AiCrop = (typeof AI_CROPS)[number];
 
 // ---------- Данные проекта, которые видит помощник ----------
@@ -75,7 +78,23 @@ export type AiHints = {
   withOperator: boolean | null;
   /** Марка/модель для объявления («МТЗ-82», «DJI Agras T40») */
   model: string | null;
+  /** Тема вопроса о самом проекте (lib/ai/about-kb.ts) */
+  topic: AiTopic | null;
+  /** Уточнение к прошлому вопросу («а в Исфаре?») — недостающее взято из контекста */
+  followUp: boolean;
+  /** О чём спрашивают: сроки, подкормка, цена работы, «можно ли сегодня/завтра» */
+  question: AiQuestion | null;
+  /** День для «можно ли …»: 0 — сегодня, 1 — завтра, 2 — послезавтра */
+  day: number | null;
 };
+
+export type AiQuestion = 'timing' | 'feeding' | 'price' | 'canDo';
+
+/** Что помощник помнит о прошлом вопросе, чтобы понять уточнение («а в Исфаре?», «а картошка?»). */
+export type AiContext = Pick<
+  AiHints,
+  'intent' | 'district' | 'crop' | 'areaHa' | 'works' | 'types' | 'problems' | 'product' | 'qtyKg' | 'price' | 'unit' | 'withOperator' | 'model'
+>;
 
 // ---------- Ответ модели (после проверки zod в lib/ai/llm.ts) ----------
 
@@ -198,6 +217,10 @@ export type AiResponse = {
   steps: AiStep[];
   /** Пояснение режима (офлайн, лимит, нет фото-анализа) */
   notice: string | null;
+  /** Ссылки на разделы сайта (ответы о проекте) */
+  links: { href: string; label: string }[];
+  /** Ответ продолжает прошлый вопрос («а в Исфаре?») */
+  followUp: boolean;
 };
 
 // ---------- Запрос ----------
@@ -212,7 +235,13 @@ export type AiRequest = {
   image?: { mime: string; data: string } | null;
   preset?: AiPreset | null;
   demo?: boolean;
+  /** Контекст прошлого вопроса (для уточнений) */
+  context?: AiContext | null;
 };
 
 export type AiTranscribeRequest = { kind: 'transcribe'; lang: Lang; audio: { mime: string; data: string } };
 export type AiTranscribeResponse = { ok: boolean; text: string; source: 'gemini' | 'groq' | null };
+
+/** Озвучка ответа на сервере (для таджикского — в браузерах нет таджикского голоса). */
+export type AiSpeakRequest = { kind: 'speak'; lang: Lang; text: string };
+export type AiSpeakResponse = { ok: boolean; mime: string; data: string };

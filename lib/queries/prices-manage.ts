@@ -1,5 +1,6 @@
 import 'server-only';
 import { db } from '@/lib/db';
+import { ensureDemoPrices } from '@/lib/queries/demo-prices';
 import type { ProductUnit } from '@/lib/equipment';
 import type { Named } from '@/lib/prices-rules';
 
@@ -79,6 +80,7 @@ export async function upsertPrices(
 }
 
 export async function getLatestPriceDate(onOrBefore: string): Promise<string | null> {
+  await ensureDemoPrices();
   const [row] = await db()<{ d: string | null }[]>`
     SELECT max(date) AS d FROM prices WHERE date <= ${onOrBefore}::date`;
   return row?.d ?? null;
@@ -107,6 +109,7 @@ export async function getPreviousPrices(date: string): Promise<DayPrice[]> {
 export type HistoryPoint = { price_date: string; market_id: string; price: number };
 
 export async function getHistory(productId: string, from: string): Promise<HistoryPoint[]> {
+  await ensureDemoPrices();
   return db()<HistoryPoint[]>`
     SELECT date AS price_date, market_id::text AS market_id, price FROM prices
     WHERE product_id = ${productId} AND date >= ${from}::date
@@ -124,6 +127,7 @@ export type CsvRow = {
 
 // null — неверный формат id рынка
 export async function getPricesRange(from: string, to: string, marketId: string | null): Promise<CsvRow[] | null> {
+  await ensureDemoPrices();
   if (marketId !== null && !/^\d{1,9}$/.test(marketId)) return null;
   const sql = db();
   return sql<CsvRow[]>`

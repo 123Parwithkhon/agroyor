@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Lang, T } from '@/lib/i18n';
 import type { BookingRow } from '@/lib/queries/bookings';
 import { formatDateRange } from '@/lib/format';
+import Icon from '@/components/landing/Icon';
 import { formatPhone, telLink, whatsappLink } from '@/lib/phone';
 import {
   cancelBookingAction,
@@ -20,8 +21,17 @@ const STATUS_KEY = {
   done: 'bk.done',
 } as const;
 
-const btn = 'inline-flex min-h-11 items-center rounded-lg border border-stone-300 px-3 text-sm font-medium';
-const btnMain = 'inline-flex min-h-11 items-center rounded-lg bg-leaf-700 px-3 text-sm font-semibold text-white';
+// Цвет статуса: ждёт — пшеница, подтверждено — зелень, завершено — небо, отказ и отмена — серый
+const STATUS_STYLE = {
+  pending: 'bg-wheat-50 text-wheat-700 ring-wheat-400',
+  confirmed: 'bg-leaf-50 text-leaf-800 ring-leaf-600',
+  done: 'bg-sky-50 text-sky-700 ring-sky-500',
+  rejected: 'bg-stone-100 text-stone-600 ring-stone-300',
+  cancelled: 'bg-stone-100 text-stone-600 ring-stone-300',
+} as const;
+
+const btn = 'inline-flex min-h-11 items-center rounded-xl border border-stone-300 bg-white px-4 text-sm font-medium hover:bg-sand-50';
+const btnMain = 'inline-flex min-h-11 items-center rounded-xl bg-leaf-700 px-4 text-sm font-semibold text-white hover:bg-leaf-800';
 
 export default function BookingItem({
   b,
@@ -35,20 +45,33 @@ export default function BookingItem({
   t: TFn;
 }) {
   return (
-    <li className="rounded-lg border border-stone-200 bg-white p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/equipment/${b.equipment_id}`} className="font-semibold underline">
+    <li
+      className={`rounded-2xl bg-white p-4 ${
+        role === 'owner' && b.status === 'pending' ? 'ring-2 ring-wheat-400' : 'ring-1 ring-sand-200'
+      } ${b.status === 'rejected' || b.status === 'cancelled' ? 'opacity-75' : ''}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Link href={`/equipment/${b.equipment_id}`} className="text-base font-bold text-forest-900 underline-offset-2 hover:underline">
           {b.title}
         </Link>
-        {b.is_new && (
-          <span className="rounded bg-anor-50 px-2 py-0.5 text-xs font-semibold text-anor-700">{t('bk.new')}</span>
-        )}
+        <span className="flex flex-wrap gap-1.5">
+          {b.is_new && (
+            <span className="rounded-full bg-anor-600 px-2.5 py-0.5 text-xs font-semibold text-white">{t('bk.new')}</span>
+          )}
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${STATUS_STYLE[b.status]}`}>
+            {t(STATUS_KEY[b.status])}
+          </span>
+        </span>
       </div>
-      <p className="mt-1 text-sm">
-        {formatDateRange(b.start_date, b.end_date, lang)} · <strong>{t(STATUS_KEY[b.status])}</strong>
+      <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-stone-800">
+        <Icon name="calendar" className="size-4 shrink-0 text-leaf-700" />
+        {formatDateRange(b.start_date, b.end_date, lang)}
       </p>
-      <p className="text-sm text-stone-600">
-        {role === 'renter' ? t('bk.owner') : t('bk.renter')}: {b.other_name}
+      <p className="mt-1 flex items-center gap-1.5 text-sm text-stone-600">
+        <Icon name="user" className="size-4 shrink-0 text-stone-500" />
+        <span>
+          {role === 'renter' ? t('bk.owner') : t('bk.renter')}: <span className="font-medium text-stone-800">{b.other_name}</span>
+        </span>
       </p>
       {b.qty !== null && b.price_unit !== 'day' && (
         <p className="text-sm text-stone-700">
@@ -99,30 +122,35 @@ export default function BookingItem({
 
       {b.status === 'done' &&
         (b.reviewed ? (
-          <p className="mt-3 text-sm">{t('bk.reviewed')}</p>
+          <p className="mt-3 flex items-center gap-1.5 text-sm text-leaf-800">
+            <Icon name="check" className="size-4 shrink-0" />
+            {t('bk.reviewed')}
+          </p>
         ) : (
-          <form action={reviewAction} className="mt-3 space-y-2">
+          // Отзыв — компактно: оценка, комментарий и кнопка в одну строку на широком экране
+          <form action={reviewAction} className="mt-3 rounded-xl bg-sand-50 p-3">
             <input type="hidden" name="bookingId" value={b.id} />
-            <label className="block text-sm font-medium" htmlFor={`rt-${b.id}`}>{t('bk.rating')}</label>
-            <select
-              id={`rt-${b.id}`}
-              name="rating"
-              defaultValue="5"
-              className="min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base"
-            >
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n} value={n}>{n}</option>
-              ))}
-            </select>
-            <textarea
-              name="comment"
-              rows={2}
-              maxLength={500}
-              aria-label={t('bk.reviewComment')}
-              placeholder={t('bk.reviewComment')}
-              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base"
-            />
-            <button type="submit" className={btnMain}>{t('bk.reviewSend')}</button>
+            <label className="mb-1 block text-sm font-medium" htmlFor={`rt-${b.id}`}>{t('bk.rating')}</label>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+              <select
+                id={`rt-${b.id}`}
+                name="rating"
+                defaultValue="5"
+                className="min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base sm:w-32"
+              >
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <option key={n} value={n}>{'★'.repeat(n)}</option>
+                ))}
+              </select>
+              <input
+                name="comment"
+                maxLength={500}
+                aria-label={t('bk.reviewComment')}
+                placeholder={t('bk.reviewComment')}
+                className="min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-base sm:flex-1"
+              />
+              <button type="submit" className={`${btnMain} justify-center`}>{t('bk.reviewSend')}</button>
+            </div>
           </form>
         ))}
     </li>

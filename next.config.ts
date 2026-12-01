@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   // postgres.js не бандлим — подключается как обычный node-модуль
   serverExternalPackages: ['postgres'],
   poweredByHeader: false,
+  // Отдельная папка сборки (NEXT_DIST_DIR) — для тестового стенда рядом с обычной сборкой в .next
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   // Демо-версия на GitHub Pages живёт в подпапке /agroyor (см. .github/workflows/deploy.yml)
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
   experimental: {

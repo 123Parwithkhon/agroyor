@@ -13,12 +13,15 @@ import { machineHours, rentCost, TRAILER_T_PER_TRIP, type Crop } from '@/lib/mat
 import { judgeDay, type DayWeather, type Level, type WorkKind } from '@/lib/weather';
 import { resolveWorks, type Work } from '@/lib/works';
 import { CROP_INFO, problemById, SAFETY_NOTE, typicalProblems } from '@/lib/ai/knowledge';
-import { parseQuery } from '@/lib/ai/nlu';
+import { CROP_GUIDE, GUIDE_NOTE } from '@/lib/ai/crop-guide';
+import { findModel, parseQuery } from '@/lib/ai/nlu';
+import { NEAREST_MARKETS, nearestMarkets } from '@/lib/margin';
+import { topicAnswer } from '@/lib/ai/about-kb';
 import {
   LISTING_PLACE, LISTING_TEMPLATE, OPERATOR_TEXT, TYPE_TITLE, WORK_NAME, txt, type AiTextKey,
 } from '@/lib/ai/texts';
 import type {
-  AiConfidence, AiCrop, AiEquipment, AiEquipmentCard, AiHints, AiIntent, AiListingDraft, AiMarketAdvice,
+  AiConfidence, AiContext, AiCrop, AiEquipment, AiEquipmentCard, AiHints, AiIntent, AiListingDraft, AiMarketAdvice,
   AiMarketRow, AiPreset, AiPrices, AiResponse, AiSnapshot, AiSource, AiStep, AiWeatherAdvice, AiWeatherDay, LlmOutput,
 } from '@/lib/ai/types';
 
@@ -71,7 +74,7 @@ const DEMO_DIAGNOSIS: { id: string; confidence: AiConfidence }[] = [
 export function mergeHints(h: AiHints, llm: LlmOutput | null, hasImage: boolean): AiHints {
   if (!llm) return h;
   let intent: AiIntent = llm.intent ?? h.intent;
-  if (hasImage && intent === 'advisor') intent = 'photo';
+  if (hasImage && (intent === 'advisor' || intent === 'general')) intent = 'photo';
   const useModelDistrict = h.districtSource !== 'text' && llm.district;
   return {
     ...h,
@@ -103,6 +106,16 @@ export function latinModel(model: string): string {
     const lat = CYR_LAT[ch.toLowerCase()] ?? ch;
     return ch === ch.toLowerCase() ? lat : lat.toUpperCase();
   });
+}
+
+/**
+ * Название техники из каталога для ответа: в английском — латиницей («Прицеп 2ПТС-4» → «Trailer 2PTS-4»),
+ * в остальных языках — как написал владелец.
+ */
+export function displayTitle(title: string, type: EquipmentType, lang: Lang): string {
+  if (lang !== 'en' || !/[а-яёғқҳҷӣӯ]/i.test(title)) return title;
+  const model = findModel(title);
+  return model ? `${TYPE_TITLE[type].en} ${latinModel(model)}` : TYPE_TITLE[type].en;
 }
 
 // ---------- Техника ----------
@@ -161,6 +174,10 @@ const MATCHER_CROP: Record<AiCrop, Crop> = {
   wheat: 'cotton',
   orchard: 'orchard',
   grape: 'orchard',
+  melon: 'potato',
+  cabbage: 'potato',
+  corn: 'cotton',
+  rice: 'cotton',
 };
 
 const PUMP_RE = /насос|pump|обёр|обер/i;
@@ -212,12 +229,30 @@ export function pickEquipment(
   }
   return picked.map((s) => ({
     ...s.e,
+    title: displayTitle(s.e.title, s.e.type, lang),
     distanceKm: s.distance,
     inRadius: s.inRadius,
     estimate: s.estimate,
     reason: reasons.get(s.e.id) ?? txt('reasonAlt', lang),
   }));
 }
+
+// ---------- Цена работы ----------
+
+/** Цены каталога на работу: самая частая единица (га/день/час), минимум, медиана, максимум. */
+export function workPrice(catalog: AiEquipment[], types: EquipmentType[], work: Work) {
+  const pool = catalog.filter((e) => types.includes(e.type) && e.type !== 'other' && (work !== 'transport' || e.type === 'trailer'));
+  if (!pool.length) return null;
+  const byUnit = new Map<PriceUnit, number[]>();
+  for (const e of pool) byUnit.set(e.unit, [...(byUnit.get(e.unit) ?? []), e.price]);
+  const [unit, prices] = [...byUnit.entries()].sort((a, b) => b[1].length - a[1].length || Number(b[0] === 'hectare') - Number(a[0] === 'hectare'))[0]!;
+  const sorted = [...prices].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid]! : Math.round((sorted[mid - 1]! + sorted[mid]!) / 2);
+  return { unit, min: sorted[0]!, max: sorted.at(-1)!, median, count: sorted.length };
+}
+
+const shiftIso = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 // ---------- Погода ----------
 
@@ -315,7 +350,7 @@ export function marketAdvice(
   const trailer = trailers[0]?.e ?? null;
   const rent = trailer?.price ?? TRAILER_FALLBACK_TJS_DAY;
 
-  const rows: AiMarketRow[] = [];
+  const all: AiMarketRow[] = [];
   for (const m of prices.markets) {
     const cell = row.cells[m.id];
     if (!cell || cell.price === null) continue;
@@ -324,7 +359,7 @@ export function marketAdvice(
     const fuel = km !== null ? 2 * km * FUEL_L_PER_KM * DIESEL_TJS_PER_L * trips : 0;
     const transport = Math.round(trips * rent + fuel);
     const trend = cell.prev === null ? null : cell.price > cell.prev ? 'up' : cell.price < cell.prev ? 'down' : 'same';
-    rows.push({
+    all.push({
       market: nameIn(m, lang),
       price: cell.price,
       prev: cell.prev,
@@ -334,7 +369,10 @@ export function marketAdvice(
       net: Math.round(cell.price * qtyKg - transport),
     });
   }
-  if (rows.length === 0) return { advice: null, picked };
+  if (all.length === 0) return { advice: null, picked };
+  // Рынков с ценами может быть десятки — сравниваем ближайшие (как калькулятор на странице цен)
+  // От ближнего к дальнему
+  const rows = nearestMarkets(all.map((r, i) => ({ i, km: r.distanceKm })), NEAREST_MARKETS).map((x) => all[x.i]!);
   const best = rows.reduce((bi, r, i) => (r.net > rows[bi]!.net ? i : bi), 0);
   const nearest = rows.reduce((ni, r, i) => ((r.distanceKm ?? 999) < (rows[ni]!.distanceKm ?? 999) ? i : ni), 0);
   return {
@@ -373,8 +411,9 @@ export function listingDraft(h: AiHints, llm: LlmOutput | null, lang: Lang): AiL
   const type: EquipmentType = l?.type ?? h.types.find((t) => t !== 'other') ?? h.types[0] ?? 'tractor';
   const typeWord = TYPE_TITLE[type][lang];
   const model = h.model;
-  const autoTitle = model
-    ? new RegExp(`^${typeWord}`, 'i').test(model) ? model : `${typeWord} ${model}`
+  const shownModel = model && lang === 'en' ? latinModel(model) : model;
+  const autoTitle = shownModel
+    ? new RegExp(`^${typeWord}`, 'i').test(shownModel) ? shownModel : `${typeWord} ${shownModel}`
     : typeWord;
   const title = (l?.title?.trim() || autoTitle).slice(0, 100);
   const district = h.districtSource === 'text' ? h.district : (l?.district ?? h.district);
@@ -435,6 +474,7 @@ const TITLE_KEY: Record<AiIntent, AiTextKey> = {
   photo: 'titlePhoto',
   listing: 'titleListing',
   market: 'titleMarket',
+  general: 'titleGeneral',
 };
 
 const UNIT_SHORT: Record<PriceUnit, L3> = {
@@ -468,11 +508,12 @@ export function buildAnswer(input: EngineInput): AiResponse {
   let market: AiMarketAdvice | null = null;
   let weather: AiWeatherAdvice | null = null;
   let catalogHref: string | null = null;
+  let links: AiResponse['links'] = [];
 
   if (h.crop) facts.push({ label: txt('factCrop', lang), value: CROP_INFO[h.crop].name[lang] });
   if (h.areaHa) facts.push({ label: txt('factArea', lang), value: areaLabel(h.areaHa, lang) });
   if (h.district) facts.push({ label: txt('factPlace', lang), value: place });
-  steps.push({ key: 'place', ok: h.district !== null, detail: place });
+  if (intent !== 'general') steps.push({ key: 'place', ok: h.district !== null, detail: place });
 
   const equipmentFor = (work: Work) => {
     const types = typesFor(work, h);
@@ -490,7 +531,18 @@ export function buildAnswer(input: EngineInput): AiResponse {
     return w;
   };
 
-  if (intent === 'listing') {
+  if (intent === 'general') {
+    // Вопрос о проекте или справка: ответ из базы знаний с живыми числами каталога и цен
+    const topic = h.topic ?? (llm ? null : 'help');
+    if (topic) {
+      const markets = snapshot.prices.markets.filter((m) => snapshot.prices.rows.some((r) => r.cells[m.id]?.price != null)).length;
+      const a = topicAnswer(topic, lang, { listings: snapshot.catalog.length, markets });
+      parts.push(a.reply);
+      bullets.push(...a.bullets);
+      links = a.links;
+    }
+    steps.push({ key: 'knowledge', ok: !!topic || !!llm, detail: topic ?? undefined });
+  } else if (intent === 'listing') {
     listing = listingDraft(h, llm, lang);
     steps.push({ key: 'draft', ok: listing.missing.length === 0 });
     parts.push(
@@ -529,7 +581,7 @@ export function buildAnswer(input: EngineInput): AiResponse {
       bullets.push(
         fill(txt(h.qtyKg ? 'marketAssumeQty' : 'marketAssume', lang), {
           trips: market.trips,
-          trailer: market.trailer?.title ?? TYPE_TITLE.trailer[lang],
+          trailer: market.trailer ? displayTitle(market.trailer.title, 'trailer', lang) : TYPE_TITLE.trailer[lang],
           rent: formatMoney(market.trailer?.price ?? TRAILER_FALLBACK_TJS_DAY, lang),
           fuel: String(FUEL_L_PER_KM).replace('.', lang === 'en' ? '.' : ','),
           diesel: DIESEL_TJS_PER_L,
@@ -563,7 +615,7 @@ export function buildAnswer(input: EngineInput): AiResponse {
       diagnosis = problemIds.slice(0, 3).map((id, i) => ({ name: problemById(id)!.name[lang], confidence: i === 0 && h.problems.length ? 'medium' : 'low' }));
     }
     const main = problemIds[0] ? problemById(problemIds[0]) : undefined;
-    steps.push({ key: 'knowledge', ok: !!main || diagnosis.length > 0 });
+    steps.push({ key: 'knowledge', ok: !!main || diagnosis.length > 0 || !!h.crop });
 
     if (isPhoto && !llm && !input.demoPhoto && input.hasImage && diagnosis.length) parts.push(txt('photoLocal', lang));
     if (main && !(isPhoto && !llm && !input.demoPhoto)) parts.push(fill(txt('problemLead', lang), { name: main.name[lang] }));
@@ -577,10 +629,43 @@ export function buildAnswer(input: EngineInput): AiResponse {
     }
     if (isPhoto && !main && diagnosis.length === 0) parts.push(txt('photoAsk', lang));
 
+    // Сроки и подкормка — из справочника культур
+    const guide = h.crop ? CROP_GUIDE[h.crop] : null;
+    const cropName = h.crop ? capitalize(CROP_INFO[h.crop].name[lang]) : '';
+    const asksGuide = h.question === 'timing' || h.question === 'feeding';
+    if (asksGuide) {
+      if (guide) {
+        parts.push(
+          h.question === 'timing'
+            ? fill(txt('guideTiming', lang), { crop: cropName, sow: guide.sow[lang], harvest: guide.harvest[lang] })
+            : fill(txt('guideFeeding', lang), { crop: cropName, feed: guide.feed[lang] }),
+        );
+        bullets.push(guide.tip[lang], GUIDE_NOTE[lang]);
+      } else parts.push(txt('guideAskCrop', lang));
+    }
+
     const work = workFor(h) ?? (isPhoto ? 'spraying' : null);
     if (work) {
       equipmentFor(work);
       const typeCount = equipment.length;
+      if (h.question === 'price') {
+        // Назван вид техники («цена дрона») — считаем только по нему
+        const named = h.types.filter((t) => t !== 'other');
+        const stat = workPrice(snapshot.catalog, named.length ? named : typesFor(work, h), work);
+        if (stat) {
+          const money = (n: number) => priceLabel(n, stat.unit, lang).split('/')[0]!;
+          const unitWord = txt(stat.unit === 'hectare' ? 'unitHectare' : stat.unit === 'day' ? 'unitDay' : 'unitHour', lang);
+          parts.push(
+            fill(txt(stat.count > 1 ? 'priceRange' : 'priceOne', lang), {
+              work: capitalize(WORK_NAME[work][lang]), min: money(stat.min), max: money(stat.max), median: money(stat.median),
+              unit: unitWord, count: stat.count,
+            }),
+          );
+          if (h.areaHa && stat.unit === 'hectare') {
+            parts.push(fill(txt('priceTotal', lang), { area: areaLabel(h.areaHa, lang), total: formatMoney(Math.round(stat.median * h.areaHa), lang) }));
+          }
+        }
+      }
       parts.push(
         typeCount
           ? fill(txt('advisorLead', lang), {
@@ -594,11 +679,31 @@ export function buildAnswer(input: EngineInput): AiResponse {
             })
           : txt('advisorNone', lang),
       );
-      if (!h.areaHa && typeCount) parts.push(txt('advisorNoArea', lang));
-      if (!h.district) parts.push(txt('advisorNoPlace', lang));
+      // Напоминания о площади и районе — только когда подбираем технику, а не отвечаем про сроки или цену
+      const quiet = asksGuide || h.question === 'price' || h.question === 'canDo';
+      if (!quiet && !h.areaHa && typeCount) parts.push(txt('advisorNoArea', lang));
+      if (!asksGuide && !h.district) parts.push(txt('advisorNoPlace', lang));
       weather = addWeather(work);
-    } else if (!main && diagnosis.length === 0) {
-      parts.push(txt('unclear', lang));
+      if (h.question === 'canDo' && weather && h.day !== null) {
+        const date = shiftIso(snapshot.today, h.day);
+        const d = weather.days.find((x) => x.date === date);
+        if (d) {
+          const dayWord = txt(h.day === 0 ? 'dayToday' : h.day === 1 ? 'dayTomorrow' : 'dayAfter', lang);
+          const key = d.level === 'ok' ? 'canDoOk' : d.level === 'warn' ? 'canDoWarn' : 'canDoBad';
+          const note = (d.note ?? '').trim().replace(/([^.!?])$/, '$1.');
+          const lead = fill(txt(key, lang), { day: dayWord, date: shortDate(date, lang), work: WORK_NAME[work][lang], note });
+          // Ближайший хороший день — не раньше спрошенного
+          const next = weather.days.find((x) => x.date > date && x.level === 'ok');
+          const best = d.level !== 'ok' && next ? ' ' + fill(txt('canDoBest', lang), { best: shortDate(next.date, lang) }) : '';
+          parts.unshift(lead + best);
+        }
+      }
+    } else if (!main && diagnosis.length === 0 && !asksGuide) {
+      if (guide) {
+        parts.push(fill(txt('guideTiming', lang), { crop: cropName, sow: guide.sow[lang], harvest: guide.harvest[lang] }));
+        parts.push(txt('guideAskWork', lang));
+        bullets.push(fill(txt('guideFeeding', lang), { crop: cropName, feed: guide.feed[lang] }), guide.tip[lang]);
+      } else parts.push(txt('unclear', lang));
     }
     if (isPhoto && (diagnosis.length || main)) bullets.push(txt('photoConfirm', lang));
   }
@@ -624,6 +729,8 @@ export function buildAnswer(input: EngineInput): AiResponse {
     weather,
     steps,
     notice: input.notice,
+    links,
+    followUp: h.followUp,
   };
 }
 
@@ -642,8 +749,9 @@ export function localAnswer(opts: {
   notice: string | null;
   preset?: AiPreset | null;
   steps?: AiStep[];
+  context?: AiContext | null;
 }): AiResponse {
-  const hints = parseQuery(opts.text, { hasImage: opts.hasImage, fallbackDistrict: opts.district });
+  const hints = parseQuery(opts.text, { hasImage: opts.hasImage, fallbackDistrict: opts.district, context: opts.preset ? null : opts.context });
   if (opts.preset) hints.intent = opts.preset;
   return buildAnswer({
     lang: opts.lang,
@@ -666,6 +774,6 @@ export function forecastDistrict(h: AiHints): DistrictCode {
 }
 
 /** Нужен ли прогноз для сценария (для объявления — нет). */
-export const needsWeather = (intent: AiIntent) => intent !== 'listing';
+export const needsWeather = (intent: AiIntent) => intent !== 'listing' && intent !== 'general';
 
 export { txt };

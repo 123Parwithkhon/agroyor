@@ -22,6 +22,14 @@ export const CROP_INFO: Record<AiCrop, { name: L3; keywords: string[]; product: 
   grape: { name: { tj: 'ангур', ru: 'виноград', en: 'grapes' }, keywords: ['виноград', 'ангур', 'токзор', 'grape', 'vineyard'], product: 'Grapes' },
   cucumber: { name: { tj: 'бодиринг', ru: 'огурцы', en: 'cucumbers' }, keywords: ['огур', 'бодиринг', 'cucumber'], product: 'Cucumbers' },
   carrot: { name: { tj: 'сабзӣ', ru: 'морковь', en: 'carrot' }, keywords: ['морков', 'сабзӣ', 'сабзи', 'carrot'], product: 'Carrot' },
+  melon: {
+    name: { tj: 'харбуза ва тарбуз', ru: 'бахчевые (дыня, арбуз)', en: 'melons' },
+    keywords: ['дын', 'арбуз', 'бахч', 'харбуз', 'тарбуз', 'полиз', 'melon', 'watermelon'],
+    product: null,
+  },
+  corn: { name: { tj: 'ҷуворимакка', ru: 'кукуруза', en: 'maize' }, keywords: ['кукуруз', 'ҷуворимакка', 'чуворимакка', 'макка', 'maize', 'corn'], product: null },
+  rice: { name: { tj: 'шолӣ', ru: 'рис', en: 'rice' }, keywords: ['=рис', 'риса', 'рисов', 'шолӣ', 'шоли', 'шолизор', 'rice', 'paddy'], product: null },
+  cabbage: { name: { tj: 'карам', ru: 'капуста', en: 'cabbage' }, keywords: ['капуст', 'карам', 'cabbage'], product: null },
 };
 
 export type Problem = {
@@ -197,7 +205,7 @@ export const PROBLEMS: Problem[] = [
   },
   {
     id: 'aphid',
-    crops: ['cotton', 'orchard', 'cucumber', 'tomato'],
+    crops: ['cotton', 'orchard', 'cucumber', 'tomato', 'melon', 'cabbage'],
     keywords: ['тля', 'тли', 'липк', 'скручива', 'шира', 'печида', 'aphid', 'sticky', 'curl'],
     name: { tj: 'Шира', ru: 'Тля', en: 'Aphids' },
     actions: {
@@ -247,7 +255,7 @@ export const PROBLEMS: Problem[] = [
   },
   {
     id: 'powdery',
-    crops: ['orchard', 'grape', 'cucumber'],
+    crops: ['orchard', 'grape', 'cucumber', 'melon'],
     keywords: ['мучнист', 'белый налёт', 'белый налет', 'оидиум', 'ордак', 'powdery', 'white powder'],
     name: { tj: 'Ордак (оидиум)', ru: 'Мучнистая роса (оидиум)', en: 'Powdery mildew' },
     actions: {
@@ -290,6 +298,31 @@ export const PROBLEMS: Problem[] = [
         'Fruit with holes and worms means codling moth; collect fallen fruit daily.',
         'Spray an insecticide when larvae hatch (about 2 weeks after bloom).',
         'Put trap bands on the trunks.',
+      ],
+    },
+    work: 'spraying',
+    types: ['sprayer', 'drone'],
+  },
+  {
+    id: 'caterpillar',
+    crops: ['cabbage', 'corn', 'tomato', 'cotton'],
+    keywords: ['гусениц', 'совк', 'мотыл', 'белянк', 'огневк', 'объеда', 'дырки в лист', 'кирмак', 'кирми барг', 'caterpillar', 'borer', 'armyworm', 'bollworm', 'holes in leaves'],
+    name: { tj: 'Кирмакҳо (совка, парвонак)', ru: 'Гусеницы (совка, мотылёк, белянка)', en: 'Caterpillars (armyworm, borer)' },
+    actions: {
+      tj: [
+        'Сӯрохиҳо дар барг ва кирмакҳо дар зери барг — зарари кирмакҳо.',
+        'Ҳангоми кирмакҳои хурд коркард бо инсектитсиди биологӣ ё кимиёвӣ — беҳтараш бегоҳ.',
+        'Алафҳои бегонаро нест кунед — дар онҳо шабпаракҳо тухм мегузоранд.',
+      ],
+      ru: [
+        'Дыры в листьях и гусеницы на нижней стороне листа — повреждение гусеницами.',
+        'Обработка биологическим или химическим инсектицидом, пока гусеницы молодые; лучше вечером.',
+        'Уничтожайте сорняки — на них бабочки откладывают яйца.',
+      ],
+      en: [
+        'Holes in the leaves and caterpillars underneath mean caterpillar damage.',
+        'Spray a biological or chemical insecticide while the caterpillars are young, preferably in the evening.',
+        'Remove weeds — moths lay eggs on them.',
       ],
     },
     work: 'spraying',

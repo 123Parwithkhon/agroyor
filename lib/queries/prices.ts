@@ -1,5 +1,6 @@
 import 'server-only';
 import { db } from '@/lib/db';
+import { ensureDemoPrices } from '@/lib/queries/demo-prices';
 import type { ProductUnit } from '@/lib/equipment';
 
 export type BoardMarket = { id: number; name_tj: string; name_ru: string; name_en: string; district: string | null };
@@ -28,6 +29,7 @@ type Flat = {
  * Дни без цен пропускаются. Ключ — id продукта.
  */
 export async function getWeekTrend(date: string): Promise<Record<number, number[]>> {
+  await ensureDemoPrices();
   const rows = await db()<{ product_id: number; avg: number }[]>`
     SELECT product_id, round(avg(price), 2) AS avg
     FROM prices
@@ -54,6 +56,7 @@ export async function getCheapestTransportPerDay(): Promise<number | null> {
  * Для каждой цены — предыдущая известная цена того же рынка (для стрелки к прошлому дню).
  */
 export async function getPriceBoard(onDate: string): Promise<PriceBoard> {
+  await ensureDemoPrices();
   const sql = db();
   const [latest] = await sql<{ d: string | null }[]>`SELECT max(date) AS d FROM prices WHERE date <= ${onDate}`;
   const date = latest?.d ?? null;

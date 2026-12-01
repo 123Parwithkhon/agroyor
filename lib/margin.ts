@@ -39,8 +39,6 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Строки по рынкам с ценой, самый выгодный — первым. */
 export function compareMarkets({ qty, homeMarketId, prices, rent, fuel }: MarginInput): MarginRow[] {
-  const homePrice = prices.find((p) => p.marketId === homeMarketId)?.price ?? null;
-  const homeNet = homePrice === null ? null : rentalCost(qty, homePrice);
   const rows: MarginRow[] = [];
   for (const p of prices) {
     if (p.price === null) continue;
@@ -48,17 +46,26 @@ export function compareMarkets({ qty, homeMarketId, prices, rent, fuel }: Margin
     const revenue = rentalCost(qty, p.price);
     const transport = p.transport !== undefined ? round2(p.transport) : home ? 0 : round2(rent + fuel);
     const net = round2(revenue - transport);
-    rows.push({
-      marketId: p.marketId,
-      price: p.price,
-      revenue,
-      transport,
-      net,
-      gain: homeNet === null ? null : round2(net - homeNet),
-      home,
-    });
+    rows.push({ marketId: p.marketId, price: p.price, revenue, transport, net, gain: null, home });
   }
+  // Сравниваем с тем, что реально останется на ближайшем рынке — с его дорогой
+  // (раньше брали выручку без дороги: из Вахша до Истаравшана 307 км считались бесплатными).
+  const homeNet = rows.find((r) => r.home)?.net ?? null;
+  for (const r of rows) r.gain = homeNet === null ? null : round2(r.net - homeNet);
   return rows.sort((a, b) => b.net - a.net || Number(b.home) - Number(a.home));
+}
+
+/** Сколько ближайших рынков сравнивать: по всей стране их десятки, везти урожай за 300 км смысла нет. */
+export const NEAREST_MARKETS = 5;
+
+/**
+ * Ближайшие к точке отправления рынки (по расстоянию по дороге), не больше limit.
+ * Рынки без известного расстояния (km === null) — в конце.
+ */
+export function nearestMarkets<T extends { km: number | null }>(markets: T[], limit = NEAREST_MARKETS): T[] {
+  return [...markets]
+    .sort((a, b) => (a.km ?? Number.POSITIVE_INFINITY) - (b.km ?? Number.POSITIVE_INFINITY))
+    .slice(0, limit);
 }
 
 /** Число из поля ввода (запятая или точка), неотрицательное; иначе null. */

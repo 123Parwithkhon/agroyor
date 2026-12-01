@@ -6,13 +6,39 @@ import { isPortBusy, loadEnv, resolveDb, startPgliteServer } from './lib/local-d
 loadEnv();
 const cfg = resolveDb();
 let server = null;
-if (cfg.local) {
+let stopping = false;
+let restarting = false;
+
+/**
+ * Поднимает локальную базу, если на порту никто не слушает. Вызывается при старте и затем каждые 3 секунды:
+ * если npm run dev подключился к чужому PGlite (порт был занят) и тот процесс закрылся, или наш сервер упал,
+ * база поднимается снова, а не сыплет ECONNREFUSED на каждой странице.
+ */
+async function ensureDb({ first = false } = {}) {
+  if (stopping || restarting) return;
   if (await isPortBusy(cfg.port)) {
-    console.log(`PGlite: порт ${cfg.port} уже занят — используем запущенный сервер`);
-  } else {
-    server = await startPgliteServer(cfg);
-    console.log(`PGlite: ${cfg.dir} на 127.0.0.1:${cfg.port}`);
+    if (first) console.log(`PGlite: порт ${cfg.port} уже занят — используем запущенный сервер`);
+    return;
   }
+  restarting = true;
+  try {
+    if (server) {
+      await server.stop().catch(() => {});
+      server = null;
+    }
+    server = await startPgliteServer(cfg);
+    console.log(first ? `PGlite: ${cfg.dir} на 127.0.0.1:${cfg.port}` : `PGlite: база снова запущена на 127.0.0.1:${cfg.port}`);
+  } catch (err) {
+    console.error('PGlite: не удалось запустить базу:', err instanceof Error ? err.message : err);
+    if (first) process.exit(1);
+  } finally {
+    restarting = false;
+  }
+}
+
+if (cfg.local) {
+  await ensureDb({ first: true });
+  setInterval(() => void ensureDb(), 3000).unref();
 }
 
 // Первый аргумент — команда next: dev (по умолчанию) или start (проверка продакшен-сборки локально)
@@ -25,7 +51,6 @@ const next = spawn(process.execPath, ['node_modules/next/dist/bin/next', command
   stdio: 'inherit',
 });
 
-let stopping = false;
 async function shutdown(code) {
   if (stopping) return;
   stopping = true;

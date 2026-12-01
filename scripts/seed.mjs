@@ -1,11 +1,12 @@
 // Начальные данные: рынки, продукты, админ из ADMIN_PHONE/ADMIN_PASSWORD.
 // Флаг --demo (локальная PGlite) или SEED_DEMO=1 (онлайн-база) добавляет демо-пользователей, технику и цены за 30 дней.
 import {
-  DEMO_BOOKINGS, DEMO_EQUIPMENT, DEMO_GROUPS, DEMO_PHOTOS, DEMO_REQUESTS, DEMO_SPECS, DEMO_TRIPS, DEMO_USERS, MARKET_FACTORS,
+  DEMO_BOOKINGS, DEMO_EQUIPMENT, DEMO_GROUPS, DEMO_PHOTOS, DEMO_REQUESTS, DEMO_SPECS, DEMO_TRIPS, DEMO_USERS,
   demoEmail, demoPhone,
 } from './lib/demo-data.mjs';
 import { connectForScript } from './lib/local-db.mjs';
 import { SCHOOL, shuffleQuestion } from './lib/school-data.mjs';
+import { DEMO_BASE_PRICES, DEMO_PRICE_HISTORY_DAYS, addDaysIso, demoPrice } from '../lib/demo-prices.ts';
 import { todayInDushanbe } from '../lib/format.ts';
 import { hashPassword } from '../lib/password.ts';
 import { normalizePhone } from '../lib/phone.ts';
@@ -157,12 +158,6 @@ function dayOffset(days) {
   return new Date(today.getTime() + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Детерминированный «шум» 0..1 — одинаковые цены при каждом запуске, но без гладкой синусоиды. */
-function noise(a, b, c) {
-  const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
-  return x - Math.floor(x);
-}
-
 async function seedDemoUsers(hash) {
   const ids = new Map();
   for (const u of DEMO_USERS) {
@@ -261,29 +256,31 @@ async function seedDemoGroups(userIds, equipmentIds) {
 }
 
 async function seedDemoPrices(reporterId) {
-  // Демо-цены — только по трём главным рынкам Согда (остальные заполняют репортёры)
-  const markets = await sql`SELECT id FROM markets WHERE sort_order <= 3 ORDER BY sort_order, id`;
-  const products = await sql`SELECT id, sort_order FROM products ORDER BY sort_order`;
-  const rows = [];
-  for (let day = 29; day >= 0; day--) {
-    const date = dayOffset(-day);
-    for (const [mi, m] of markets.entries()) {
+  // Демо-цены всех активных рынков страны за 30 дней по формуле lib/demo-prices.ts (меняются раз в 2 дня).
+  // Дальше сайт сам досоздаёт их до сегодняшнего дня (lib/queries/demo-prices.ts).
+  const markets = await sql`SELECT id, sort_order FROM markets WHERE active ORDER BY sort_order, id`;
+  const products = await sql`SELECT id, name_en FROM products`;
+  const today = todayInDushanbe();
+  let total = 0;
+  for (const m of markets) {
+    const rows = [];
+    for (let day = DEMO_PRICE_HISTORY_DAYS - 1; day >= 0; day--) {
+      const date = addDaysIso(today, -day);
       for (const p of products) {
-        const base = PRODUCTS[p.sort_order - 1]?.base ?? 10;
-        // Плавный тренд за месяц + ежедневный шум ±6% + разница рынков
-        const trend = 1 + 0.07 * Math.sin((29 - day + p.id * 5) / 6);
-        const daily = 1 + (noise(p.id, mi, day) - 0.5) * 0.12;
-        const price = Math.round(base * trend * daily * (MARKET_FACTORS[mi] ?? 1) * 4) / 4;
-        rows.push({ market_id: m.id, product_id: p.id, date, price, reporter_id: reporterId });
+        const base = DEMO_BASE_PRICES[p.name_en];
+        if (base === undefined) continue;
+        rows.push({ market_id: m.id, product_id: p.id, date, price: demoPrice(base, p.id, m.sort_order, date), reporter_id: reporterId });
       }
     }
+    if (rows.length === 0) continue;
+    // Демо-цены демо-репортёра перезаписываются; цены других репортёров не трогаем
+    const result = await sql`
+      INSERT INTO prices ${sql(rows, 'market_id', 'product_id', 'date', 'price', 'reporter_id')}
+      ON CONFLICT (market_id, product_id, date) DO UPDATE SET price = EXCLUDED.price
+      WHERE prices.reporter_id = ${reporterId}`;
+    total += result.count;
   }
-  // Демо-цены демо-репортёра перезаписываются; цены других репортёров не трогаем
-  const result = await sql`
-    INSERT INTO prices ${sql(rows, 'market_id', 'product_id', 'date', 'price', 'reporter_id')}
-    ON CONFLICT (market_id, product_id, date) DO UPDATE SET price = EXCLUDED.price
-    WHERE prices.reporter_id = ${reporterId}`;
-  console.log(`✔ Демо-цены: ${result.count} записей за 30 дней`);
+  console.log(`✔ Демо-цены: ${total} записей, рынков ${markets.length}, за ${DEMO_PRICE_HISTORY_DAYS} дней`);
 }
 
 async function seedDemoRequests(userIds, equipmentIds) {

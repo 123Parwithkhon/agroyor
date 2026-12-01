@@ -9,14 +9,14 @@ import { formatMoney } from '@/lib/format';
 import { DISTRICT_CENTERS, distanceKm, type LatLng } from '@/lib/geo';
 import type { Lang } from '@/lib/i18n';
 import { DIESEL_TJS_PER_L, FUEL_L_PER_KM } from '@/lib/impact';
-import { compareMarkets, LOCAL_KM, parseAmount, ROAD_FACTOR, tripCost } from '@/lib/margin';
+import { compareMarkets, LOCAL_KM, nearestMarkets, parseAmount, ROAD_FACTOR, tripCost } from '@/lib/margin';
 
 type Option = { id: number; name: string };
 
 type Props = {
   lang: Lang;
   products: Option[];
-  /** Рынки с ценами на дату таблицы и их точка на карте (null — неизвестна) */
+  /** Все рынки страны с ценами на дату таблицы и их точка на карте (null — неизвестна) */
   markets: (Option & { at: LatLng | null })[];
   /** Цены на дату таблицы: prices[productId][marketId] */
   prices: Record<number, Record<number, number | null>>;
@@ -41,7 +41,7 @@ const control = 'min-h-11 w-full rounded-lg border border-stone-300 bg-white px-
 /**
  * «Где выгоднее продать урожай?»: откуда везёте (любой город или район страны) → дорога до каждого
  * рынка по расстоянию (аренда прицепа + погрузка + солярка туда и обратно) → что останется на руках.
- * «Свой» рынок — ближайший к выбранному району.
+ * Сравниваются NEAREST_MARKETS ближайших рынков с ценой на продукт; «свой» рынок — самый близкий из них.
  */
 export default function MarginCalculator({ lang, products, markets, prices, places, defaultFrom, defaultRent, transportHref, labels }: Props) {
   const [productId, setProductId] = useState(products[0]?.id ?? 0);
@@ -56,10 +56,12 @@ export default function MarginCalculator({ lang, products, markets, prices, plac
   const productPrices = prices[productId] ?? {};
   const origin = DISTRICT_CENTERS[from as keyof typeof DISTRICT_CENTERS] ?? null;
 
-  // Расстояние по дороге до каждого рынка с ценой на этот продукт
-  const withPrice = markets
-    .filter((m) => (productPrices[m.id] ?? null) !== null)
-    .map((m) => ({ ...m, km: origin && m.at ? Math.round(distanceKm(origin, m.at) * ROAD_FACTOR) : null }));
+  // Расстояние по дороге до каждого рынка с ценой на этот продукт; сравниваем только ближайшие
+  const withPrice = nearestMarkets(
+    markets
+      .filter((m) => (productPrices[m.id] ?? null) !== null)
+      .map((m) => ({ ...m, km: origin && m.at ? Math.round(distanceKm(origin, m.at) * ROAD_FACTOR) : null })),
+  );
   const nearest = withPrice.reduce<(typeof withPrice)[number] | null>(
     (best, m) => (m.km !== null && (best === null || best.km === null || m.km < best.km) ? m : best),
     null,

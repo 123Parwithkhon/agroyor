@@ -16,14 +16,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminTabs
         label={t('nav.admin')}
         items={[
-          { href: '/admin', label: t('admin.overview') },
-          { href: '/admin/users', label: t('admin.users') },
-          { href: '/admin/equipment', label: t('admin.equipment') },
-          { href: '/admin/bookings', label: t('admin.bookings'), count: c?.pending },
-          { href: '/admin/requests', label: t('admin.requests') },
-          { href: '/admin/reviews', label: t('admin.reviews') },
-          { href: '/admin/prices', label: t('admin.prices') },
-          { href: '/admin/school', label: t('admin.school') },
+          { href: '/admin', icon: 'chart', label: t('admin.overview') },
+          { href: '/admin/users', icon: 'users', label: t('admin.users') },
+          { href: '/admin/equipment', icon: 'tractor', label: t('admin.equipment') },
+          { href: '/admin/bookings', icon: 'calendar', label: t('admin.bookings'), count: c?.pending },
+          { href: '/admin/requests', icon: 'megaphone', label: t('admin.requests') },
+          { href: '/admin/reviews', icon: 'award', label: t('admin.reviews') },
+          { href: '/admin/prices', icon: 'coins', label: t('admin.prices') },
+          { href: '/admin/school', icon: 'book', label: t('admin.school') },
         ]}
       />
       {children}

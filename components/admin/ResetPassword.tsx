@@ -6,13 +6,17 @@ import type { ResetState } from '@/lib/form-state';
 type Props = {
   action: (prev: ResetState, formData: FormData) => Promise<ResetState>;
   labels: { button: string; confirm: string; result: string; hint: string; error: string };
+  /** Классы обёртки (по умолчанию — отступ сверху) */
+  className?: string;
+  /** Классы кнопки */
+  buttonClassName?: string;
 };
 
-export default function ResetPassword({ action, labels }: Props) {
+export default function ResetPassword({ action, labels, className = 'mt-3', buttonClassName }: Props) {
   const [state, formAction, pending] = useActionState<ResetState, FormData>(action, null);
 
   return (
-    <div className="mt-3">
+    <div className={className}>
       <form
         action={formAction}
         onSubmit={(e) => {
@@ -22,7 +26,7 @@ export default function ResetPassword({ action, labels }: Props) {
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 rounded-lg border border-stone-300 px-3 text-sm font-medium disabled:opacity-60"
+          className={buttonClassName ?? 'min-h-11 rounded-lg border border-stone-300 px-3 text-sm font-medium disabled:opacity-60'}
         >
           {labels.button}
         </button>

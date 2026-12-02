@@ -9,6 +9,8 @@ import { WORKS } from '@/lib/works';
 import { parseModelJson } from '@/lib/ai/schema';
 import { PROJECT_FACTS } from '@/lib/ai/about-kb';
 import { CROP_GUIDE } from '@/lib/ai/crop-guide';
+import { CROP_INFO } from '@/lib/ai/knowledge';
+import { MOUNTAIN_DISTRICTS, PLANTING, seasonOfDate } from '@/lib/ai/planting';
 import { generateContentAudio, interactionAudio, toWav } from '@/lib/ai/tts-format';
 import { AI_CROPS, type AiHints, type AiSnapshot, type LlmOutput } from '@/lib/ai/types';
 
@@ -52,9 +54,14 @@ Pick ONE intent:
 - "photo": a plant/leaf/soil photo is attached (or the user asks to check a photo) — identify the likely disease/pest/deficiency;
 - "listing": an owner describes a machine to rent out (model, place, price, works himself) — fill the listing fields;
 - "market": where to sell produce / market prices / weather windows / whether to rent machinery now;
-- "general": questions about AgroYor itself (what it is, how to use it, booking, listing, where prices come from, cost, languages, plans), greetings, thanks, or any other question (e.g. general farming knowledge). Answer it directly and helpfully; for questions about the project use ONLY the facts below.
+- "general": questions about AgroYor itself (what it is, how to use it, booking, listing, where prices come from, cost, languages, plans), greetings, thanks, and ANY other question — agronomy theory, livestock, farm business, money, everyday or general knowledge. For questions about the project use ONLY the facts below.
 
-Answer in ${LANG_NAME[lang]}. "reply": 2–4 short practical sentences (up to 6 for "general"), plain text, no markdown — it may be read aloud. "bullets": up to 4 concrete steps (may be empty).
+HOW TO ANSWER — like a knowledgeable, friendly human expert, not a form:
+1) First really answer the question itself: give reasons, practical numbers you are sure about, local context of Tajikistan (valleys vs mountains, irrigation, heat, markets). Never refuse an ordinary question just because it is not about machinery.
+2) Then, only where it fits naturally, connect to AgroYor in one sentence: what the app shows below (nearby machinery to book, market prices, the weather window, a lesson in the Farmer school). Do not advertise when it does not fit.
+3) If the user asks what to plant or grow, give a reasoned recommendation for their season, place and area (water needs, market demand, labour, a second crop after wheat), using the season plan and prices given below.
+
+Answer in ${LANG_NAME[lang]}. "reply": plain text, no markdown (it may be read aloud) — 2–4 sentences for machinery, listings and prices; up to 8 sentences for "general" questions and "what to plant" advice. "bullets": up to 5 concrete steps or points (may be empty).
 STRICT RULES:
 - Never invent machinery offers, owners, phone numbers, prices or weather numbers — the app attaches real catalogue cards, real prices and a real forecast to your answer. You may refer to them in general terms ("see the offers below").
 - For plant protection recommend product groups/active ingredients only, and say to follow the label of a registered product. If unsure, say so and give lower confidence.
@@ -96,6 +103,7 @@ function userPrompt(text: string, hints: AiHints, snapshot: AiSnapshot): string 
       withOperator: hints.withOperator,
       model: hints.model,
       topic: hints.topic,
+      season: hints.season,
       followUp: hints.followUp,
       question: hints.question,
       day: hints.day,
@@ -107,6 +115,23 @@ function userPrompt(text: string, hints: AiHints, snapshot: AiSnapshot): string 
   if (hints.crop && (hints.question === 'timing' || hints.question === 'feeding' || (!hints.works.length && !hints.problems.length))) {
     const g = CROP_GUIDE[hints.crop];
     parts.push(`Reference for ${hints.crop} in Tajikistan valleys (use these dates, 2–4 weeks later in the mountains; never give fertiliser doses, say "by soil test and label"): sowing ${g.sow.en}; harvest ${g.harvest.en}; feeding ${g.feed.en}.`);
+  }
+  if (hints.question === 'whatToPlant') {
+    // Сезонный план и живые цены — чтобы совет модели опирался на те же данные, что видит пользователь
+    const season = hints.season ?? seasonOfDate(snapshot.today);
+    const zone = hints.district && MOUNTAIN_DISTRICTS.has(hints.district) ? 'mountain' : 'valley';
+    const plan = PLANTING[season][zone];
+    const priceOf = (product: string | null) => {
+      const row = product ? snapshot.prices.rows.find((r) => r.product.name_en === product) : undefined;
+      const ps = row ? Object.values(row.cells).map((c) => c.price).filter((p): p is number => p !== null) : [];
+      return ps.length ? `${Math.min(...ps)}–${Math.max(...ps)} TJS/kg` : 'no market price';
+    };
+    parts.push(
+      `The user asks what to plant. Season: ${season}; place: ${zone === 'mountain' ? 'mountain district' : 'valley'}; area: ${hints.areaHa ?? 'not given'} ha. ` +
+        `Our season plan (recommend from it, you may add other suitable crops): ${plan.crops.map((c) => `${c.crop} (${c.why.en}; market now ${priceOf(CROP_INFO[c.crop].product)})`).join('; ')}.` +
+        (plan.tip ? ` Note: ${plan.tip.en}` : '') +
+        ' The app attaches the price per crop, nearby sowing machinery and links to Prices and the Farmer school below your text.',
+    );
   }
   if (hints.question === 'price') parts.push('The user asks what the work costs: the app attaches the real price range from the catalogue — do not invent prices.');
   if (hints.followUp) parts.push('This is a short follow-up to the previous question: the fields above already include what the user said before. Keep the same task unless the user clearly changes it.');

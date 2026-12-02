@@ -6,7 +6,7 @@ import { DISTRICT_CENTERS, DEFAULT_RADIUS_KM, distanceKm, districtDistanceKm, ma
 import { districtName, regionOf, type DistrictCode } from '@/lib/districts';
 import type { EquipmentType, PriceUnit } from '@/lib/equipment';
 import { fill } from '@/lib/fill';
-import { formatDateShort, formatMoney } from '@/lib/format';
+import { formatDateShort, formatDecimal, formatMoney } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { DIESEL_TJS_PER_L, FUEL_L_PER_KM } from '@/lib/impact';
 import { machineHours, rentCost, TRAILER_T_PER_TRIP, type Crop } from '@/lib/matcher';
@@ -14,6 +14,7 @@ import { judgeDay, type DayWeather, type Level, type WorkKind } from '@/lib/weat
 import { resolveWorks, type Work } from '@/lib/works';
 import { CROP_INFO, problemById, SAFETY_NOTE, typicalProblems } from '@/lib/ai/knowledge';
 import { CROP_GUIDE, GUIDE_NOTE } from '@/lib/ai/crop-guide';
+import { MOUNTAIN_DISTRICTS, PLANTING, SEASON_NAME, seasonOfDate } from '@/lib/ai/planting';
 import { findModel, parseQuery } from '@/lib/ai/nlu';
 import { NEAREST_MARKETS, nearestMarkets } from '@/lib/margin';
 import { topicAnswer } from '@/lib/ai/about-kb';
@@ -75,6 +76,8 @@ export function mergeHints(h: AiHints, llm: LlmOutput | null, hasImage: boolean)
   if (!llm) return h;
   let intent: AiIntent = llm.intent ?? h.intent;
   if (hasImage && (intent === 'advisor' || intent === 'general')) intent = 'photo';
+  // «Что посадить?» — всегда совет с планом, ценами и техникой, как бы модель ни назвала сценарий
+  if (h.question === 'whatToPlant' && !hasImage) intent = 'advisor';
   const useModelDistrict = h.districtSource !== 'text' && llm.district;
   return {
     ...h,
@@ -259,25 +262,26 @@ const shiftIso = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:0
 const shortDate = (iso: string, lang: Lang) => formatDateShort(iso, lang);
 
 function dayNote(day: DayWeather, prev: DayWeather | undefined, work: Work | 'none', lang: Lang): { level: Level; note: string | null } {
+  const n = (v: number) => formatDecimal(v, lang);
   if (work === 'irrigation') {
-    if (day.rain >= 5) return { level: 'bad', note: fill(txt('noteIrrigation', lang), { mm: day.rain }) };
-    if (day.rain >= 2) return { level: 'warn', note: fill(txt('noteIrrigation', lang), { mm: day.rain }) };
+    if (day.rain >= 5) return { level: 'bad', note: fill(txt('noteIrrigation', lang), { mm: n(day.rain) }) };
+    if (day.rain >= 2) return { level: 'warn', note: fill(txt('noteIrrigation', lang), { mm: n(day.rain) }) };
     return { level: 'ok', note: null };
   }
   if (work === 'transport' || work === 'none') {
-    if (day.rain >= 8) return { level: 'warn', note: fill(txt('noteRoad', lang), { mm: day.rain }) };
+    if (day.rain >= 8) return { level: 'warn', note: fill(txt('noteRoad', lang), { mm: n(day.rain) }) };
     return { level: 'ok', note: null };
   }
   const v = judgeDay(day, prev, WORK_TO_KIND[work]);
   const r = v.reasons[0];
   if (!r) return { level: v.level, note: null };
   const notes: Record<typeof r.code, () => string> = {
-    rain: () => fill(txt('noteRainSoil', lang), { mm: 'mm' in r ? r.mm : 0 }),
+    rain: () => fill(txt('noteRainSoil', lang), { mm: n('mm' in r ? r.mm : 0) }),
     wetSoil: () => txt('noteWetSoil', lang),
-    washOff: () => fill(txt('noteWashOff', lang), { mm: 'mm' in r ? r.mm : 0 }),
-    wind: () => fill(txt('noteWind', lang), { gust: 'gust' in r ? r.gust : 0 }),
+    washOff: () => fill(txt('noteWashOff', lang), { mm: n('mm' in r ? r.mm : 0) }),
+    wind: () => fill(txt('noteWind', lang), { gust: n('gust' in r ? r.gust : 0) }),
     grainWet: () => fill(txt('noteGrainWet', lang), { h: 'humidity' in r ? r.humidity : 0 }),
-    harvestRain: () => fill(txt('noteHarvestRain', lang), { mm: 'mm' in r ? r.mm : 0 }),
+    harvestRain: () => fill(txt('noteHarvestRain', lang), { mm: n('mm' in r ? r.mm : 0) }),
   };
   return { level: v.level, note: notes[r.code]() };
 }
@@ -533,15 +537,48 @@ export function buildAnswer(input: EngineInput): AiResponse {
 
   if (intent === 'general') {
     // Вопрос о проекте или справка: ответ из базы знаний с живыми числами каталога и цен
-    const topic = h.topic ?? (llm ? null : 'help');
+    const topic = llm && h.question === 'open' ? null : (h.topic ?? (llm ? null : 'help'));
     if (topic) {
       const markets = snapshot.prices.markets.filter((m) => snapshot.prices.rows.some((r) => r.cells[m.id]?.price != null)).length;
       const a = topicAnswer(topic, lang, { listings: snapshot.catalog.length, markets });
-      parts.push(a.reply);
+      if (h.question === 'open' && !llm) parts.push(txt('openNoModel', lang));
+      else parts.push(a.reply);
       bullets.push(...a.bullets);
       links = a.links;
     }
     steps.push({ key: 'knowledge', ok: !!topic || !!llm, detail: topic ?? undefined });
+  } else if (intent === 'advisor' && h.question === 'whatToPlant') {
+    // «Что посадить?» — советы по сезону и месту + живые цены этих культур + техника для сева рядом
+    const season = h.season ?? seasonOfDate(snapshot.today);
+    const zone = MOUNTAIN_DISTRICTS.has(district) ? 'mountain' : 'valley';
+    const plan = PLANTING[season][zone];
+    const subject = [h.areaHa ? areaLabel(h.areaHa, lang) : '', place].filter(Boolean).join(lang === 'tj' ? ' дар ' : lang === 'en' ? ' in ' : ', ');
+    const names = plan.crops.map((p) => CROP_INFO[p.crop].name[lang]);
+    parts.push(fill(txt('plantLead', lang), { subject: capitalize(subject), season: SEASON_NAME[season][lang], lead: plan.lead[lang], crops: names.join(', ') }));
+    for (const p of plan.crops) {
+      let line = fill(txt('plantItem', lang), { crop: capitalize(CROP_INFO[p.crop].name[lang]), why: p.why[lang], sow: CROP_GUIDE[p.crop].sow[lang] });
+      const product = CROP_INFO[p.crop].product;
+      const m = product ? marketAdvice(snapshot.prices, snapshot.catalog, { product, qtyKg: null, district, lang }).advice : null;
+      const near = m?.rows[0];
+      if (near) {
+        const trend = near.trend === 'up' ? txt('plantTrendUp', lang) : near.trend === 'down' ? txt('plantTrendDown', lang) : '';
+        line += fill(txt('plantPrice', lang), { market: near.market, price: formatMoney(near.price, lang), trend });
+      }
+      bullets.push(line);
+    }
+    if (plan.tip) bullets.push(plan.tip[lang]);
+    bullets.push(txt('plantMore', lang));
+    steps.push({ key: 'knowledge', ok: true, detail: season });
+    steps.push({ key: 'prices', ok: snapshot.prices.rows.length > 0 });
+    if (season !== 'winter') {
+      equipmentFor('sowing');
+      // Прогноз на неделю — только если спрашивают про нынешний сезон (про «лето» в декабре он ни к чему)
+      if (season === seasonOfDate(snapshot.today)) weather = addWeather('sowing');
+    }
+    links = [
+      { href: '/prices', label: txt('linkPrices', lang) },
+      { href: '/school', label: txt('linkSchool', lang) },
+    ];
   } else if (intent === 'listing') {
     listing = listingDraft(h, llm, lang);
     steps.push({ key: 'draft', ok: listing.missing.length === 0 });
@@ -710,7 +747,9 @@ export function buildAnswer(input: EngineInput): AiResponse {
 
   // Текст модели заменяет шаблонный, но факты (карточки, цены, погода) остаются из данных
   const reply = tidy(llm?.reply?.trim() ? llm.reply.trim() : parts.join(' '));
-  const finalBullets = (llm?.bullets.length ? llm.bullets.slice(0, 5) : bullets).map(tidy);
+  // В «что посадить» пункты с живыми ценами по культурам важнее общих пунктов модели
+  const useModelBullets = !!llm?.bullets.length && h.question !== 'whatToPlant';
+  const finalBullets = (useModelBullets ? llm!.bullets.slice(0, 6) : bullets).map(tidy);
   if (llm && weather) finalBullets.push(weather.summary);
 
   return {

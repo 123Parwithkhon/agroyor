@@ -6,6 +6,7 @@ import type { Lang } from '@/lib/i18n';
 import type { DayWeather, Level } from '@/lib/weather';
 import type { Work } from '@/lib/works';
 import type { AiTopic } from '@/lib/ai/about-kb';
+import type { PlantSeason } from '@/lib/ai/planting';
 
 /** Сценарии единого помощника: четыре рабочих + general — вопросы о проекте, приветствие, справка. */
 export const AI_INTENTS = ['advisor', 'photo', 'listing', 'market', 'general'] as const;
@@ -86,9 +87,11 @@ export type AiHints = {
   question: AiQuestion | null;
   /** День для «можно ли …»: 0 — сегодня, 1 — завтра, 2 — послезавтра */
   day: number | null;
+  /** Сезон из вопроса («летом», «тирамоҳ») — для «что посадить» */
+  season: PlantSeason | null;
 };
 
-export type AiQuestion = 'timing' | 'feeding' | 'price' | 'canDo';
+export type AiQuestion = 'timing' | 'feeding' | 'price' | 'canDo' | 'whatToPlant' | 'open';
 
 /** Что помощник помнит о прошлом вопросе, чтобы понять уточнение («а в Исфаре?», «а картошка?»). */
 export type AiContext = Pick<

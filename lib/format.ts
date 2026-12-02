@@ -60,6 +60,13 @@ export function formatMoney(value: number, lang: FormatLang = 'tj'): string {
 }
 
 /** Число без валюты (для таблиц, где валюта указана в заголовке): «1 250», «12,50» / en «1,250», «12.50». */
+/** Измерение (мм, м/с, °): до одного знака, запятая в таджикском и русском — «7,2», «14». */
+export function formatDecimal(value: number, lang: FormatLang = 'tj'): string {
+  const v = Math.round(value * 10) / 10;
+  const s = String(Math.abs(v)).replace('.', lang === 'en' ? '.' : ',');
+  return v < 0 ? `−${s}` : s;
+}
+
 export function formatAmount(value: number, lang: FormatLang = 'tj'): string {
   return formatMoney(value, lang).replace(/ (с\.|TJS)$/, '');
 }

@@ -154,6 +154,11 @@ self.addEventListener('message', (event) => {
     if (id) servedFromCache.delete(id);
     return;
   }
+  // Сменили язык — пересохраняем страницы на новом языке (иначе без сети покажется старый)
+  if (event.data?.type === 'agroyor:recache') {
+    event.waitUntil(precache());
+    return;
+  }
   // Первая загрузка шла до установки service worker — страница присылает свои скрипты и стили
   if (event.data?.type === 'agroyor:precache' && Array.isArray(event.data.urls)) {
     const urls = event.data.urls.filter((u) => typeof u === 'string' && STATIC_PATH.test(new URL(u, self.location.origin).pathname));

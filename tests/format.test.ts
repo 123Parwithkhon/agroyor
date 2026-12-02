@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatAmount, formatDate, formatDateRange, formatDateShort, formatMoney, monthTitle, todayInDushanbe, weekdayIndex } from '../lib/format.ts';
+import { formatAmount, formatDate, formatDateRange, formatDateShort, formatDecimal, formatMoney, monthTitle, todayInDushanbe, weekdayIndex } from '../lib/format.ts';
 
 const NBSP = ' ';
 
@@ -43,4 +43,13 @@ test('formatDate', () => {
 test('todayInDushanbe: после 19:00 UTC в Душанбе уже следующий день', () => {
   assert.equal(todayInDushanbe(new Date('2026-12-02T18:59:00Z')), '2026-12-02');
   assert.equal(todayInDushanbe(new Date('2026-12-02T19:00:00Z')), '2026-12-03');
+});
+
+test('formatDecimal: измерения с запятой и без лишних нулей', () => {
+  assert.equal(formatDecimal(7.2, 'ru'), '7,2');
+  assert.equal(formatDecimal(7.2, 'tj'), '7,2');
+  assert.equal(formatDecimal(7.2, 'en'), '7.2');
+  assert.equal(formatDecimal(14, 'ru'), '14');
+  assert.equal(formatDecimal(6.54, 'ru'), '6,5');
+  assert.equal(formatDecimal(-3.5, 'ru'), '−3,5');
 });

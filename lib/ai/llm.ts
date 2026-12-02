@@ -14,15 +14,20 @@ import { MOUNTAIN_DISTRICTS, PLANTING, seasonOfDate } from '@/lib/ai/planting';
 import { generateContentAudio, interactionAudio, toWav } from '@/lib/ai/tts-format';
 import { AI_CROPS, type AiHints, type AiSnapshot, type LlmOutput } from '@/lib/ai/types';
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+// gemini-2.5-* новым ключам Google уже не выдаёт (404). Основная — самая быстрая flash-lite (1–2 с),
+// запасная — на случай перегрузки (503) или зависания основной.
+const GEMINI_MODELS = [
+  process.env.GEMINI_MODEL || 'gemini-flash-lite-latest',
+  process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash-lite',
+].filter((m, i, xs) => m && xs.indexOf(m) === i);
 const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 const GROQ_VISION_MODEL = process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct';
 const GROQ_STT_MODEL = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
 
 /** Таймауты, мс. Фото и голос модели обрабатывают дольше текста. */
 const TIMEOUT = {
-  geminiText: Number(process.env.AI_GEMINI_TIMEOUT_MS) || 6000,
-  geminiMedia: Number(process.env.AI_GEMINI_MEDIA_TIMEOUT_MS) || 9000,
+  geminiText: Number(process.env.AI_GEMINI_TIMEOUT_MS) || 12000,
+  geminiMedia: Number(process.env.AI_GEMINI_MEDIA_TIMEOUT_MS) || 20000,
   groq: Number(process.env.AI_GROQ_TIMEOUT_MS) || 4500,
 };
 
@@ -156,10 +161,35 @@ function timeoutSignal(ms: number, outer?: AbortSignal): AbortSignal {
   return outer ? AbortSignal.any([t, outer]) : t;
 }
 
+/** Без «размышлений»: на стенде важнее скорость. Gemini 2.x понимает thinkingBudget, 3.x — только thinkingLevel. */
+function thinkingConfig(model: string) {
+  return /^gemini-2\./.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'minimal' };
+}
+
+/** Модели по очереди: если основная перегружена (503/429) или недоступна (404) — следующая, пока есть время. */
 async function geminiGenerate(parts: unknown[], opts: { system?: string; json: boolean; timeoutMs: number; signal?: AbortSignal }): Promise<string> {
+  const deadline = Date.now() + opts.timeoutMs;
+  let last: unknown = null;
+  for (const [i, model] of GEMINI_MODELS.entries()) {
+    const left = deadline - Date.now();
+    if (left < 800 || opts.signal?.aborted) break;
+    // Не последней модели — не больше 60% оставшегося времени, чтобы запасная успела ответить
+    const budget = i < GEMINI_MODELS.length - 1 ? Math.round(left * 0.6) : left;
+    try {
+      return await geminiGenerateWith(model, parts, { ...opts, timeoutMs: budget });
+    } catch (e) {
+      last = e;
+      const retry = /Gemini (?:\S+ )?(?:404|429|500|503|MAX_TOKENS)|^timeout/.test(errorText(e));
+      if (!retry || opts.signal?.aborted) throw e;
+    }
+  }
+  throw last ?? new Error('Gemini: нет времени на ответ');
+}
+
+async function geminiGenerateWith(model: string, parts: unknown[], opts: { system?: string; json: boolean; timeoutMs: number; signal?: AbortSignal }): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('GEMINI_API_KEY не задан');
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
@@ -167,17 +197,19 @@ async function geminiGenerate(parts: unknown[], opts: { system?: string; json: b
       contents: [{ role: 'user', parts }],
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 1400,
+        // С запасом: модель иногда пишет кириллицу как Д…, это в разы больше токенов
+        maxOutputTokens: 2400,
         ...(opts.json ? { responseMimeType: 'application/json' } : {}),
-        // Без «размышлений»: на стенде важнее скорость ответа
-        thinkingConfig: { thinkingBudget: 0 },
+        thinkingConfig: thinkingConfig(model),
       },
     }),
     signal: timeoutSignal(opts.timeoutMs, opts.signal),
   });
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  if (!res.ok) throw new Error(`Gemini ${model} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[] };
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+  // Обрезанный JSON не разобрать — пусть ответит запасная модель
+  if (opts.json && data.candidates?.[0]?.finishReason === 'MAX_TOKENS') throw new Error(`Gemini ${model} MAX_TOKENS: ответ обрезан`);
   if (!text.trim()) throw new Error('Gemini: пустой ответ');
   return text;
 }

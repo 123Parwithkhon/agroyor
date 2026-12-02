@@ -100,6 +100,10 @@ export default async function MePage({
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:ms-auto sm:flex">
+          <Link href="/me/profile" className={`${outline} col-span-2`}>
+            <Icon name="user" className="size-4" />
+            {t('me.profile')}
+          </Link>
           <Link href="/me/password" className={outline}>
             <Icon name="shield" className="size-4" />
             {t('me.password')}
@@ -136,6 +140,7 @@ export default async function MePage({
       {notice === 'request' && <Notice>{t('demand.sentNotice')}</Notice>}
       {notice === 'responded' && <Notice>{t('demand.respondedNotice')}</Notice>}
       {notice === 'pwchanged' && <Notice>{t('me.passwordChanged')}</Notice>}
+      {notice === 'profile' && <Notice>{t('me.profileSaved')}</Notice>}
       {error && <Notice error>{msgs[error] ?? t('err.generic')}</Notice>}
 
       <nav aria-label={t('nav.me')} className={`grid grid-cols-2 gap-3 ${TILE_COLS[actions.length] ?? 'sm:grid-cols-3 lg:grid-cols-6'}`}>

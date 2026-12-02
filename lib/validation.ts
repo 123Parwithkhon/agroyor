@@ -64,6 +64,9 @@ export const registerSchema = z.object({
   locality,
 });
 
+/** Профиль в кабинете: те же правила, что при регистрации (почта и пароль меняются отдельно). */
+export const profileSchema = registerSchema.pick({ name: true, phone: true, district: true, locality: true });
+
 export const forgotSchema = z.object({ email });
 
 export const resetSchema = z.object({

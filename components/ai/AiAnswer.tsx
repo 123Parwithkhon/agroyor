@@ -8,7 +8,7 @@ import type { AiLabels } from '@/lib/ai/labels';
 import type { AiResponse, AiSource, AiWeatherDay } from '@/lib/ai/types';
 import { districtName } from '@/lib/districts';
 import { fill } from '@/lib/fill';
-import { formatDate, formatDateShort, formatMoney, WEEKDAYS_SHORT, weekdayIndex } from '@/lib/format';
+import { formatDate, formatDateShort, formatDecimal, formatMoney, WEEKDAYS_SHORT, weekdayIndex } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 
 type Props = {
@@ -354,9 +354,9 @@ function WeatherCell({ d, lang, best, bestLabel }: { d: AiWeatherDay; lang: Lang
     <li className={`relative rounded-xl border-t-4 p-2 text-center text-xs ${LEVEL_TONE[d.level]} ${best ? 'ring-2 ring-leaf-600' : ''}`} title={d.note ?? undefined}>
       <p className="font-bold text-forest-900">{weekday(d.date, lang)}</p>
       <p className="text-stone-500">{shortDate(d.date, lang)}</p>
-      <p className="mt-1 font-semibold tabular-nums">{d.tMax}° / {d.tMin}°</p>
-      <p className="tabular-nums text-sky-700">{d.rain} {lang === 'en' ? 'mm' : 'мм'}</p>
-      <p className="tabular-nums text-stone-600">{d.wind} {lang === 'en' ? 'm/s' : 'м/с'}</p>
+      <p className="mt-1 font-semibold tabular-nums">{formatDecimal(d.tMax, lang)}° / {formatDecimal(d.tMin, lang)}°</p>
+      <p className="tabular-nums text-sky-700">{formatDecimal(d.rain, lang)} {lang === 'en' ? 'mm' : 'мм'}</p>
+      <p className="tabular-nums text-stone-600">{formatDecimal(d.wind, lang)} {lang === 'en' ? 'm/s' : 'м/с'}</p>
       {best && <p className="mt-1 font-bold text-leaf-800">{bestLabel}</p>}
       {d.note && <p className="mt-1 hidden leading-tight text-stone-600 sm:block">{d.note}</p>}
     </li>

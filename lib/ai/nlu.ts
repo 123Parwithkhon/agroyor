@@ -9,6 +9,7 @@ import { AI_CROPS, AI_INTENTS, type AiContext, type AiCrop, type AiHints, type A
 import { EQUIPMENT_TYPES, PRICE_UNITS } from '@/lib/equipment';
 import { isWork } from '@/lib/works';
 import { findTopic } from '@/lib/ai/about-kb';
+import { seasonFromText } from '@/lib/ai/planting';
 
 // Буквы, из которых состоят слова (кириллица с таджикскими, латиница, цифры)
 const LETTER = 'a-zа-яёғӣқӯҳҷ0-9';
@@ -25,7 +26,7 @@ export function normalize(text: string): string {
 
 /** Слово начинается с основы stem (левая граница — не буква). */
 function hasStem(text: string, stem: string): boolean {
-  return stemIndex(text, stem) >= 0;
+  return stem.startsWith('=') ? wordIndex(text, stem.slice(1)) >= 0 : stemIndex(text, stem) >= 0;
 }
 
 function stemIndex(text: string, stem: string): number {
@@ -64,6 +65,7 @@ const EXTRA_ALIASES: [string, DistrictCode][] = [
   ['ходжент', 'khujand'],
   ['khojand', 'khujand'],
   ['khudjand', 'khujand'],
+  ['khorog', 'khorugh'],
   ['канибадам', 'konibodom'],
   ['kanibadam', 'konibodom'],
   ['ура-тюб', 'istaravshan'],
@@ -187,7 +189,8 @@ const INTENT_STEMS: Record<Exclude<AiIntent, 'general'>, string[]> = {
     'нужен', 'нужна', 'нужно', 'надо', 'подобр', 'посовет', 'помоги', 'что делать', 'лечит', 'желте', 'болеют', 'болезн',
     'лозим', 'даркор', 'чӣ кор', 'маслиҳат', 'need', 'recommend', 'what should', 'help', 'advice',
   ],
-  photo: ['фото', 'снимок', 'снимк', 'картинк', 'сурат', 'акс', 'photo', 'picture', 'image', 'диагноз', 'diagnos'],
+  // «=» — целое слово: «фото» не ловит «фотосинтез», «акс» — таджикское «аксар» (часто)
+  photo: ['=фото', 'фотограф', 'фотк', 'снимок', 'снимк', 'картинк', 'сурат', '=акс', 'акси', 'аксро', 'аксҳо', '=photo', '=photos', '=picture', '=image', '=images', 'диагноз', 'diagnos'],
   listing: [
     'объявлен', 'сдаю', 'сдам', 'сдать', 'отдаю', 'предлагаю', 'работаю сам', 'мой трактор', 'моя техника', 'у меня есть',
     'эълон', 'иҷора медиҳам', 'ба иҷора', 'худам кор', 'ман дорам', 'rent out', 'listing', 'post an ad', 'i offer', 'i have a',
@@ -320,6 +323,9 @@ export function wordsToNumbers(t: string): string {
 // ---------- Тип вопроса ----------
 
 const TIMING_RE = /(^|[^а-яa-zӣ])(когда|в какое время|в каком месяце|в какие сроки|сроки|кай(?![а-яӣ])|кадом моҳ|кадом вақт|чӣ вақт|when|what month)/u;
+// «Что посадить?»: вопросительное слово + глагол посадки (в любом порядке и с любыми словами между)
+const PLANT_VERB = /(посадит|посеят|сажат|сеят|выращива|вырастит|кишт|шинон|парвариш|plant|grow|sow)/u;
+const PLANT_ASK = /(^|[^а-яa-zӣ])(что|чего|какую|какие|какой|посовет|подскаж|чӣ|чи|чиро|кадом|маслиҳат|маслихат|what|which|recommend|advice|suggest)(?![а-яa-zӣ])/u;
 const SELL_RE = /(прода|фурӯш|фуруш|sell|рынок|рынк|бозор|market)/u;
 const FEED_STEMS = ['подкорм', 'удобр', 'нурӣ', 'нури', 'пору', 'fertili', 'feed', 'npk', 'селитр', 'карбамид', 'мочевин'];
 const PRICE_Q_RE = /(сколько сто|сколько будет сто|стоимост|средн[а-я]* цен|почем|какая цена|какие цены|цена|расценк|чанд пул|чанд пули|нархи?ш|нархи|how much|cost|price|rate)/u;
@@ -407,11 +413,14 @@ export function parseQuery(
   const day = findDay(t);
   const product0 = findProduct(t);
   let question: AiHints['question'] = null;
-  if (TIMING_RE.test(t) && (crop || works.length) && !SELL_RE.test(t)) question = 'timing';
+  // «у меня 2 га, что посоветуешь посадить летом» — культуру ещё не выбрали, спрашивают совет
+  if (PLANT_VERB.test(t) && PLANT_ASK.test(t) && !TIMING_RE.test(t) && !SELL_RE.test(t) && !crop) question = 'whatToPlant';
+  else if (TIMING_RE.test(t) && (crop || works.length) && !SELL_RE.test(t)) question = 'timing';
   else if (countStems(t, FEED_STEMS) > 0) question = 'feeding';
   else if (CAN_DO_RE.test(t) && day !== null && (works.length || types.length)) question = 'canDo';
   else if (PRICE_Q_RE.test(t) && (types.length || works.length) && !product0 && !findQtyKg(t) && price === null) question = 'price';
   if (question === 'timing' || question === 'feeding') score.advisor += 2;
+  if (question === 'whatToPlant') score.advisor += 4;
   // «Сколько стоит вспахать гектар?», «средняя цена дрона» — цена работы, а не цены рынка
   if (question === 'price' || question === 'canDo') score.advisor += 3;
   if (opts.hasImage && score.listing < 4) score.photo += 3;
@@ -445,8 +454,10 @@ export function parseQuery(
     model,
     topic: topic.topic ?? (intent === 'general' ? 'help' : null),
     followUp: false,
-    question,
+    // Ничего не узнали — открытый вопрос: модель ответит свободно, встроенный помощник честно скажет
+    question: question ?? (intent === 'general' && !topic.topic ? 'open' : null),
     day,
+    season: seasonFromText(t),
   };
 
   // Уточнение к прошлому вопросу: «а в Исфаре?», «а картошка?», «а 5 тонн?», «дар Исфара чӣ?», «what about Khujand?»

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildAnswer, displayTitle, localAnswer, PRESET_PROMPTS, weatherAdvice } from '../lib/ai/engine.ts';
+import { buildAnswer, displayTitle, localAnswer, mergeHints, PRESET_PROMPTS, weatherAdvice } from '../lib/ai/engine.ts';
 import { PROBLEMS } from '../lib/ai/knowledge.ts';
 import { cleanContext, findArea, findDistrict, findModel, findPrice, findQtyKg, fixTypos, parseQuery, toContext } from '../lib/ai/nlu.ts';
 import { parseModelJson } from '../lib/ai/schema.ts';
@@ -8,7 +8,7 @@ import { AI_TOPICS, topicAnswer } from '../lib/ai/about-kb.ts';
 import { chunks, speechText } from '../components/ai/speech.ts';
 import { generateContentAudio, interactionAudio, pcmToWav, tajikForRussianVoice, toWav } from '../lib/ai/tts-format.ts';
 import { AI_TEXT, LISTING_TEMPLATE, OPERATOR_TEXT, TYPE_TITLE, WORK_NAME } from '../lib/ai/texts.ts';
-import type { AiSnapshot } from '../lib/ai/types.ts';
+import type { AiSnapshot, LlmOutput } from '../lib/ai/types.ts';
 import type { DayWeather } from '../lib/weather.ts';
 
 const SNAPSHOT: AiSnapshot = {
@@ -377,4 +377,46 @@ test('где продать: из десятков рынков — пять б�
   assert.equal(rows[0]!.market, 'Канибадам');
   assert.ok(rows.every((x, i) => i === 0 || (x.distanceKm ?? 999) >= (rows[i - 1]!.distanceKm ?? 999)));
   assert.ok(!rows.some((x) => x.market === 'Хорог'));
+});
+
+const LLM_BASE: LlmOutput = {
+  intent: null, reply: '', bullets: [], crop: null, district: null, areaHa: null, works: [], equipmentTypes: [],
+  diagnosis: [], product: null, qtyKg: null, listing: null,
+};
+
+test('модель: свободный вопрос — её ответ целиком, без ссылки «О проекте»', () => {
+  const hints = parseQuery('как работает фотосинтез?');
+  const llm = { ...LLM_BASE, intent: 'general' as const, reply: 'Фотосинтез — это процесс, при котором растение на свету превращает воду и CO2 в сахар.', bullets: ['Больше света — больше урожая.'] };
+  const r = buildAnswer({ lang: 'ru', text: 'как работает фотосинтез?', hints: mergeHints(hints, llm, false), llm, hasImage: false, snapshot: SNAPSHOT, weather: null, source: 'gemini', steps: [], notice: null });
+  assert.equal(r.intent, 'general');
+  assert.match(r.reply, /Фотосинтез/);
+  assert.deepEqual(r.bullets, ['Больше света — больше урожая.']);
+  assert.equal(r.links.length, 0);
+});
+
+test('модель: «что посадить» — текст модели, но цены по культурам, техника и ссылки — из данных', () => {
+  const q = 'у меня 2 гектара в Бободжан Гафурове, что посоветуешь посадить летом';
+  const hints = parseQuery(q);
+  // Модель назвала сценарий «general» — всё равно совет с планом
+  const llm = { ...LLM_BASE, intent: 'general' as const, reply: 'Летом после пшеницы лучше всего второй урожай: кукуруза или маш.', bullets: ['Пункт модели'] };
+  const r = buildAnswer({ lang: 'ru', text: q, hints: mergeHints(hints, llm, false), llm, hasImage: false, snapshot: SNAPSHOT, weather: WEEK, source: 'gemini', steps: [], notice: null });
+  assert.equal(r.intent, 'advisor');
+  assert.match(r.reply, /второй урожай/);
+  assert.ok(r.bullets.some((b) => /Картофель — .*Сейчас на рынке/.test(b)), r.bullets.join(' | '));
+  assert.ok(!r.bullets.includes('Пункт модели'));
+  assert.ok(r.equipment.length > 0);
+  assert.ok(r.links.some((l) => l.href === '/prices'));
+});
+
+test('без модели открытый вопрос — честно: «отвечаю полностью, когда подключена модель»', () => {
+  const r = localAnswer({ text: 'как работает фотосинтез?', lang: 'ru', hasImage: false, snapshot: SNAPSHOT, weather: null, source: 'local', notice: null });
+  assert.equal(r.intent, 'general');
+  assert.match(r.reply, /когда подключена модель/);
+});
+
+test('«что посадить летом» в декабре — без сегодняшнего прогноза', () => {
+  const r = localAnswer({ text: 'что посадить летом в Спитамене', lang: 'ru', hasImage: false, snapshot: SNAPSHOT, weather: WEEK, source: 'local', notice: null });
+  assert.equal(r.weather, null);
+  const now = localAnswer({ text: 'что посадить в Спитамене', lang: 'ru', hasImage: false, snapshot: { ...SNAPSHOT, today: '2026-04-10' }, weather: [], source: 'local', notice: null });
+  assert.match(now.reply, /весна/);
 });

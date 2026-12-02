@@ -53,6 +53,15 @@ export function OfflineSupport({ text }: { text: string }) {
       });
       const same = [...urls].filter((u) => u.startsWith(location.origin));
       reg.active?.postMessage({ type: 'agroyor:precache', urls: same });
+      // Язык сменился с прошлого визита — сохранённые страницы пересохраняются на новом языке
+      try {
+        const lang = document.documentElement.lang;
+        const prev = localStorage.getItem('agroyor-cache-lang');
+        if (prev && prev !== lang) reg.active?.postMessage({ type: 'agroyor:recache' });
+        localStorage.setItem('agroyor-cache-lang', lang);
+      } catch {
+        // без localStorage — пересохранятся при посещении
+      }
     });
     let alive = true;
     void askServedFromCache().then((cached) => {

@@ -24,11 +24,11 @@ const ListingSchema = z
 
 const OutputSchema = z.object({
   intent: z.enum(AI_INTENTS).nullable().catch(null),
-  reply: z.string().catch('').transform((s) => s.trim().slice(0, 900)),
+  reply: z.string().catch('').transform((s) => s.trim().slice(0, 1600)),
   bullets: z
     .array(z.string())
     .catch([])
-    .transform((xs) => xs.map((x) => x.trim()).filter(Boolean).slice(0, 5).map((x) => x.slice(0, 300))),
+    .transform((xs) => xs.map((x) => x.trim()).filter(Boolean).slice(0, 6).map((x) => x.slice(0, 300))),
   crop: z.enum(AI_CROPS).nullable().catch(null),
   district: z.string().nullable().catch(null).transform((d) => (isDistrict(d) ? d : null)),
   areaHa: nullableNum(5000),

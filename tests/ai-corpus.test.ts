@@ -17,7 +17,7 @@ const day = (date: string, over: Partial<DayWeather> = {}): DayWeather => ({
 });
 // 1 дек — дождь, 2 дек — сильный ветер, дальше — хорошие дни
 const WEEK = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'].map((d, i) =>
-  day(d, i === 0 ? { rain: 9 } : i === 1 ? { wind: 9, gust: 14 } : {}),
+  day(d, i === 0 ? { rain: 9.4 } : i === 1 ? { wind: 9, gust: 14.6 } : {}),
 );
 const LANGS = ['tj', 'ru', 'en'] as const;
 
@@ -90,6 +90,17 @@ const CASES: [string, Exp][] = [
   ['можно ли опрыскивать завтра в Спитамене?', { intent: 'advisor', question: 'canDo', day: 1, reply: /Завтра .*с оговорками.*Ближайший подходящий день — 3/ }],
   ['можно ли опрыскивать послезавтра', { question: 'canDo', day: 2, reply: /Послезавтра .*подходящий день/ }],
   ['можно ли сегодня пахать в Исфаре', { question: 'canDo', day: 0, reply: /Сегодня .*(с оговорками|не подходит)/ }],
+  // «что посадить» — совет по сезону и месту, цены, техника
+  ['у меня 2 гектара в Бободжан Гафурове, что посоветуешь посадить летом', { intent: 'advisor', question: 'whatToPlant', district: 'b-gafurov', area: 2, equipment: true, reply: /второй урожай.*кукуруза/ }],
+  ['Ман дар Бобоҷон Ғафуров 2 гектар замин дорам, тобистон чӣ кишт кунам?', { intent: 'advisor', question: 'whatToPlant', district: 'b-gafurov', area: 2 }],
+  ['I have 2 hectares in Khorog, what should I grow in spring?', { intent: 'advisor', question: 'whatToPlant', district: 'khorugh', area: 2 }],
+  ['что посадить осенью в Исфаре', { question: 'whatToPlant', district: 'isfara', reply: /пшеница/ }],
+  ['какую культуру выгодно выращивать', { intent: 'advisor', question: 'whatToPlant' }],
+  ['нужно посадить картошку 2 га', { intent: 'advisor', question: null, crop: 'potato' }],
+  // свободные вопросы — не путать с фото и техникой
+  ['как работает фотосинтез?', { intent: 'general', question: 'open' }],
+  ['what is photosynthesis', { intent: 'general', question: 'open' }],
+  ['аксар вақт трактор лозим', { intent: 'advisor' }],
   // фото
   ['что с листьями?', { intent: 'photo', hasImage: true }],
   ['', { intent: 'photo', hasImage: true }],
@@ -134,6 +145,12 @@ function quality(r: AiResponse, lang: string): string[] {
   for (const t of texts) {
     if (/undefined|NaN|null|\{[a-z]+\}|\[object/.test(t)) bad.push(`[${lang}] мусор: ${t}`);
     if (lang === 'tj' && NOT_TAJIK.test(t.replace(CATALOG_WORDS, ''))) bad.push(`[tj] русские буквы: ${t}`);
+  }
+  // Дробные числа в таджикском и русском — с запятой («7,2 мм», а не «7.2 мм»)
+  if (lang !== 'en') {
+    for (const t of [r.reply, ...r.bullets, r.weather?.summary ?? '', ...(r.weather?.days.map((d) => d.note ?? '') ?? [])]) {
+      if (/\d\.\d+\s?(мм|м\/с|°|га)/.test(t)) bad.push(`[${lang}] точка вместо запятой: ${t}`);
+    }
   }
   if (!r.reply.trim()) bad.push(`[${lang}] пустой ответ`);
   if (r.reply.length > 900) bad.push(`[${lang}] ответ длиннее 900 (${r.reply.length})`);

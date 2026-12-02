@@ -258,6 +258,37 @@ export const AI_TEXT = {
   unitHectare: { tj: 'гектар', ru: 'гектар', en: 'hectare' },
   unitDay: { tj: 'рӯз', ru: 'день', en: 'day' },
   unitHour: { tj: 'соат', ru: 'час', en: 'hour' },
+  linkPrices: { tj: 'Нархҳои бозор', ru: 'Цены рынков', en: 'Market prices' },
+  linkSchool: { tj: 'Мактаби деҳқон', ru: 'Школа дехканина', en: 'Farmer school' },
+  // «Что посадить?»
+  plantLead: {
+    tj: '{subject}, {season}. {lead} Тавсия: {crops}.',
+    ru: '{subject}, {season}. {lead} Советую: {crops}.',
+    en: '{subject}, {season}. {lead} My suggestions: {crops}.',
+  },
+  plantItem: {
+    tj: '{crop} — {why}.',
+    ru: '{crop} — {why}.',
+    en: '{crop} — {why}.',
+  },
+  plantPrice: {
+    tj: ' Ҳоло дар бозори {market}: {price} барои 1 кг{trend}.',
+    ru: ' Сейчас на рынке {market}: {price} за кг{trend}.',
+    en: ' Now at {market} market: {price} per kg{trend}.',
+  },
+  plantTrendUp: { tj: ', нарх боло меравад', ru: ', цена растёт', en: ', price rising' },
+  plantTrendDown: { tj: ', нарх паст мешавад', ru: ', цена снижается', en: ', price falling' },
+  plantMore: {
+    tj: 'Нархи ҳамаи маҳсулот — дар «Нархҳо», дарсҳо оид ба парвариш — дар «Мактаби деҳқон».',
+    ru: 'Цены на все продукты — в «Ценах», уроки по выращиванию — в «Школе дехканина».',
+    en: 'All produce prices are in “Prices”, growing lessons in the “Farmer school”.',
+  },
+  // Открытый вопрос без модели
+  openNoModel: {
+    tj: 'Ба чунин саволҳо ман пурра ҷавоб медиҳам, вақте ки модели AI пайваст аст. Ҳоло ман аз рӯи базаи худ кор мекунам: техника, касалии зироат, кай ва чӣ кишт кардан, нархҳо ва обу ҳаво.',
+    ru: 'На такие вопросы я отвечаю полностью, когда подключена модель ИИ. Сейчас работаю по своей базе: техника, болезни растений, что и когда сеять, цены и погода.',
+    en: 'I answer questions like this in full when an AI model is connected. Right now I work from my own knowledge: machinery, crop problems, what and when to sow, prices and weather.',
+  },
   unclear: {
     tj: 'Ман метавонам техника интихоб кунам, касалии зироатро аз рӯи акс муайян кунам, эълон созам ва нархҳои бозор бо обу ҳаворо таҳлил кунам. Чӣ лозим аст?',
     ru: 'Я могу подобрать технику, определить болезнь по фото, составить объявление и разобрать цены рынков с погодой. Что нужно?',
